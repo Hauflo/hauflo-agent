@@ -1,4 +1,7 @@
+"""Smart door locks of any integration (Z2M / ZHA / Matter / a cloud one), recognised by HA's metadata only: the `lock` domain and the other entities of the same device."""
+
 from __future__ import annotations
+
 from collections.abc import Callable
 from datetime import timedelta
 import functools
@@ -6,44 +9,54 @@ import logging
 import re
 import time
 from typing import Any
+
 from homeassistant.components.lock import LockEntityFeature
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, STATE_UNAVAILABLE, STATE_UNKNOWN
-from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, ServiceCall, State, callback
+from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, ServiceCall, State, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv, entity_registry as er, translation
 from homeassistant.helpers.event import async_call_later, async_track_state_change_event, async_track_time_interval
 from homeassistant.loader import IntegrationNotFound, async_get_integration
 from homeassistant.util import dt as dt_util
 import voluptuous as vol
+
+from . import own_change
 from .const import DOMAIN
 from .foreign import common as foreign_common, flags as foreign_flags
 from .guard import contained
+from .langs import lang_code
+from .listen import listen_once
 from .storage import HaufloStore
+from .tasks import spawn
 from .tuning import tuning
+
 _LOGGER = logging.getLogger(__name__)
 FEATURE = foreign_common.LOCKS_FEATURE
-SERVICE = 'lock'
-STORE_KEY = f'{DOMAIN}.locks'
-t_cfg = functools.cache(lambda: tuning()['locks'])
-ignore = functools.cache(lambda: re.compile(t_cfg()['ignore'], re.I))
-ops = functools.cache(lambda: [(k, re.compile(v, re.I)) for k, v in t_cfg()['ops'].items()])
-methods = functools.cache(lambda: [(k, re.compile(v, re.I)) for k, v in t_cfg()['methods'].items()])
-state_ops = functools.cache(lambda: t_cfg()['state_ops'])
-op_attrs = functools.cache(lambda: t_cfg()['op_attrs'])
-user_attrs = functools.cache(lambda: t_cfg()['user_attrs'])
-method_attrs = functools.cache(lambda: t_cfg()['method_attrs'])
-user_sensor = functools.cache(lambda: re.compile(t_cfg()['user_sensor_words'], re.I))
-method_sensor = functools.cache(lambda: re.compile(t_cfg()['method_sensor_words'], re.I))
-icons = functools.cache(lambda: t_cfg()['icons'])
-alarm_ops = functools.cache(lambda: frozenset(t_cfg()['alarm_ops']))
-critical_ops = functools.cache(lambda: frozenset(t_cfg()['critical_ops']))
-rank = functools.cache(lambda: {op: i for i, op in enumerate(reversed(list(t_cfg()['ops'])))})
-wrong_count = functools.cache(lambda: int(t_cfg()['wrong_count']))
-wrong_window = functools.cache(lambda: float(t_cfg()['wrong_window_s']))
-merge_s = functools.cache(lambda: float(t_cfg()['merge_s']))
-event_fresh = functools.cache(lambda: tuning()['link']['event_recent_s'])
+SERVICE = "lock"
+STORE_KEY = f"{DOMAIN}.locks"
+t_cfg = functools.cache(lambda: tuning()["locks"])
+ignore = functools.cache(lambda: re.compile(t_cfg()["ignore"], re.I))
+ops = functools.cache(lambda: [(k, re.compile(v, re.I)) for k, v in t_cfg()["ops"].items()])
+methods = functools.cache(lambda: [(k, re.compile(v, re.I)) for k, v in t_cfg()["methods"].items()])
+state_ops = functools.cache(lambda: t_cfg()["state_ops"])
+op_attrs = functools.cache(lambda: t_cfg()["op_attrs"])
+user_attrs = functools.cache(lambda: t_cfg()["user_attrs"])
+method_attrs = functools.cache(lambda: t_cfg()["method_attrs"])
+user_sensor = functools.cache(lambda: re.compile(t_cfg()["user_sensor_words"], re.I))
+method_sensor = functools.cache(lambda: re.compile(t_cfg()["method_sensor_words"], re.I))
+icons = functools.cache(lambda: t_cfg()["icons"])
+alarm_ops = functools.cache(lambda: frozenset(t_cfg()["alarm_ops"]))
+critical_ops = functools.cache(lambda: frozenset(t_cfg()["critical_ops"]))
+rank = functools.cache(lambda: {op: i for i, op in enumerate(reversed(list(t_cfg()["ops"])))})
+wrong_count = functools.cache(lambda: int(t_cfg()["wrong_count"]))
+wrong_window = functools.cache(lambda: float(t_cfg()["wrong_window_s"]))
+merge_s = functools.cache(lambda: float(t_cfg()["merge_s"]))
+event_fresh = functools.cache(lambda: tuning()["link"]["event_recent_s"])
 NOT_A_STATE = (STATE_UNAVAILABLE, STATE_UNKNOWN)
-SCHEMA = vol.Schema({vol.Required('entity_id'): cv.entity_id, vol.Required('action'): vol.In(['lock', 'unlock', 'open'])})
+SCHEMA = vol.Schema(
+    {vol.Required("entity_id"): cv.entity_id, vol.Required("action"): vol.In(["lock", "unlock", "open"])}
+)
+
 
 def op_of(text: str) -> str | None:
     """«fingerprint_unlock» → unlock, «lock_failure_invalid_pin_or_id» → wrong, «LockFactoryReset» → None."""
@@ -51,22 +64,38 @@ def op_of(text: str) -> str | None:
         return None
     return next((op for op, words in ops() if words.search(text)), None)
 
+
 def method_of(text: str) -> str | None:
     if not text:
         return None
     return next((m for m, words in methods() if words.search(text)), None)
+
 
 def _attr(state: State | None, keys: list[str]) -> Any:
     if state is None:
         return None
     for k in keys:
         v = state.attributes.get(k)
-        if v not in (None, '', [], {}) and (not isinstance(v, (dict, list, bool))):
+        if v not in (None, "", [], {}) and (not isinstance(v, (dict, list, bool))):
             return v
     return None
 
+
 def _text_sensor(e: er.RegistryEntry) -> bool:
-    return e.domain == 'sensor' and (not e.unit_of_measurement) and (not (e.capabilities or {}).get('state_class')) and ((e.device_class or e.original_device_class) in (None, 'enum'))
+    return (
+        e.domain == "sensor"
+        and (not e.unit_of_measurement)
+        and (not (e.capabilities or {}).get("state_class"))
+        and ((e.device_class or e.original_device_class) in (None, "enum"))
+    )
+
+
+def _can_open(st: State) -> bool:
+    try:
+        return bool(int(st.attributes.get("supported_features") or 0) & LockEntityFeature.OPEN)
+    except (TypeError, ValueError):
+        return False
+
 
 class Locks:
     """The house's locks: what each did last, the pushes, the panel's service, the cloud ones' reads."""
@@ -93,14 +122,14 @@ class Locks:
 
     def may_unlock(self, eid: str, user_id: str | None) -> bool:
         """None (an automation, the system) or nobody listed — yes; else only the listed people."""
-        users = self.settings(eid).get('users') or []
+        users = self.settings(eid).get("users") or []
         return user_id is None or not users or user_id in users
 
     def linked(self, door_id: str) -> str | None:
         """The lock that opens this intercom door (the integrator's link) — even a lock gone since: «не открылась» then, never the panel's relay quietly «opening» a door it may not be wired to."""
         f = foreign_flags.flags(self.hass)
         for eid, s in sorted((f.locks if f is not None else {}).items()):
-            if s.get('door') == door_id:
+            if s.get("door") == door_id:
                 return eid
         return None
 
@@ -113,23 +142,40 @@ class Locks:
                 by_device.setdefault(e.device_id, []).append(e)
         devices: dict[str, dict[str, Any]] = {}
         for e in sorted(reg.entities.values(), key=lambda x: x.entity_id):
-            if e.domain != 'lock' or e.disabled_by or e.platform == DOMAIN or (len(devices) >= t_cfg()['locks_max']):
+            if e.domain != "lock" or e.disabled_by or e.platform == DOMAIN or (len(devices) >= t_cfg()["locks_max"]):
                 continue
-            d: dict[str, Any] = {'device': e.device_id, 'sources': [], 'users': [], 'methods': [], 'tamper': None, 'battery': None}
-            for x in by_device.get(e.device_id or '', []) if e.device_id else []:
+            d: dict[str, Any] = {
+                "device": e.device_id,
+                "sources": [],
+                "users": [],
+                "methods": [],
+                "tamper": None,
+                "battery": None,
+            }
+            for x in by_device.get(e.device_id or "", []) if e.device_id else []:
                 dc = x.device_class or x.original_device_class
-                obj = x.entity_id.split('.', 1)[1]
-                if x.domain == 'event':
-                    d['sources'].append(x.entity_id)
-                elif x.domain == 'binary_sensor' and dc == 'tamper':
-                    d['tamper'] = x.entity_id
-                elif x.domain in ('sensor', 'binary_sensor') and dc == 'battery' and (d['battery'] is None):
-                    d['battery'] = x.entity_id
+                obj = x.entity_id.split(".", 1)[1]
+                if x.domain == "event":
+                    d["sources"].append(x.entity_id)
+                elif x.domain == "binary_sensor" and dc == "tamper":
+                    d["tamper"] = x.entity_id
+                elif x.domain in ("sensor", "binary_sensor") and dc == "battery" and (d["battery"] is None):
+                    d["battery"] = x.entity_id
                 elif _text_sensor(x):
-                    d['users' if user_sensor().search(obj) else 'methods' if method_sensor().search(obj) else 'sources'].append(x.entity_id)
+                    d[
+                        "users"
+                        if user_sensor().search(obj)
+                        else "methods"
+                        if method_sensor().search(obj)
+                        else "sources"
+                    ].append(x.entity_id)
             devices[e.entity_id] = d
         self.devices = devices
-        self.owner = {x: lock for lock, d in devices.items() for x in [*d['sources'], *d['users'], *d['methods'], *([d['tamper']] if d['tamper'] else [])]}
+        self.owner = {
+            x: lock
+            for lock, d in devices.items()
+            for x in [*d["sources"], *d["users"], *d["methods"], *([d["tamper"]] if d["tamper"] else [])]
+        }
 
     def owns_event(self, eid: str) -> bool:
         """An event entity of a lock's device: its press is the lock's, not a «кнопка» ring (notify.py)."""
@@ -141,19 +187,31 @@ class Locks:
         for eid in self.devices:
             e = reg.async_get(eid)
             integ = None
-            with contained(_LOGGER, 'Hauflo: lock %s: integration %s not found — not taken as cloud', eid, getattr(e, 'platform', None), expect=IntegrationNotFound):
+            with contained(
+                _LOGGER,
+                "Hauflo: lock %s: integration %s not found — not taken as cloud",
+                eid,
+                getattr(e, "platform", None),
+                expect=IntegrationNotFound,
+            ):
                 integ = await async_get_integration(self.hass, e.platform) if e is not None else None
-            out[eid] = bool(integ is not None and str(integ.manifest.get('iot_class') or '').startswith('cloud'))
+            out[eid] = bool(integ is not None and str(integ.manifest.get("iot_class") or "").startswith("cloud"))
         self.cloud = out
 
     async def async_start(self) -> None:
         saved = await self._store.async_load()
         if isinstance(saved, dict):
-            self.last = {k: v for k, v in saved.items() if isinstance(k, str) and isinstance(v, dict) and isinstance(v.get('op'), str)}
+            self.last = {
+                k: v
+                for k, v in saved.items()
+                if isinstance(k, str) and isinstance(v, dict) and isinstance(v.get("op"), str)
+            }
         await self.apply()
-        self._unsubs.append(self.hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, self._registry_changed))
+        self._unsubs.append(
+            own_change.listen(self.hass, er.EVENT_ENTITY_REGISTRY_UPDATED, self._registry_changed, skip=("ownership",))
+        )
         if not self.hass.is_running:
-            self._start = self.hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, self._started)
+            self._start = listen_once(self.hass, EVENT_HOMEASSISTANT_STARTED, self._started)
 
     async def async_save(self) -> None:
         await self._store.async_save(self.last)
@@ -163,10 +221,10 @@ class Locks:
         await self.apply()
 
     @callback
-    def _registry_changed(self, event: Event) -> None:
-        eid = event.data.get('entity_id') or ''
-        if eid.startswith('lock.') or event.data.get('action') == 'create' or eid in self.owner:
-            self.hass.async_create_task(self.apply())
+    def _registry_changed(self, event: Event[er.EventEntityRegistryUpdatedData]) -> None:
+        eid = event.data.get("entity_id") or ""
+        if eid.startswith("lock.") or event.data.get("action") == "create" or eid in self.owner:
+            spawn(self.hass, self.apply())
 
     async def apply(self) -> None:
         """(Re)read the locks and their devices, listen to them, (re)start the cloud ones' reads."""
@@ -182,7 +240,7 @@ class Locks:
         if ids:
             self._listen = async_track_state_change_event(self.hass, ids, self._on_state)
         for eid in self.devices:
-            minutes = int(self.settings(eid).get('poll') or 0)
+            minutes = int(self.settings(eid).get("poll") or 0)
             if minutes and self.cloud.get(eid):
                 self._polls.append(async_track_time_interval(self.hass, self._poller(eid), timedelta(minutes=minutes)))
 
@@ -190,9 +248,12 @@ class Locks:
 
         async def _poll(_now: Any) -> None:
             try:
-                await self.hass.services.async_call('homeassistant', 'update_entity', {'entity_id': eid}, blocking=False)
+                await self.hass.services.async_call(
+                    "homeassistant", "update_entity", {"entity_id": eid}, blocking=False
+                )
             except HomeAssistantError as err:
-                _LOGGER.debug('Hauflo: lock %s read failed: %s', eid, err)
+                _LOGGER.debug("Hauflo: lock %s read failed: %s", eid, err)
+
         return _poll
 
     @callback
@@ -204,14 +265,14 @@ class Locks:
             self._listen()
             self._listen = None
         for p in self._pending.values():
-            if p.get('timer'):
-                p['timer']()
+            if p.get("timer"):
+                p["timer"]()
         self._pending.clear()
 
     @callback
-    def _on_state(self, event: Event) -> None:
-        new: State | None = event.data.get('new_state')
-        old: State | None = event.data.get('old_state')
+    def _on_state(self, event: Event[EventStateChangedData]) -> None:
+        new: State | None = event.data.get("new_state")
+        old: State | None = event.data.get("old_state")
         if new is None:
             return
         eid = new.entity_id
@@ -222,25 +283,40 @@ class Locks:
         if eid == lock:
             if old is None or old.state in NOT_A_STATE or old.state == new.state or (new.state not in state_ops()):
                 return
-            self._piece(lock, state_ops()[new.state], self._method_attr(new), _attr(new, user_attrs()), new.context.user_id)
-        elif new.domain == 'event':
+            self._piece(
+                lock, state_ops()[new.state], self._method_attr(new), _attr(new, user_attrs()), new.context.user_id
+            )
+        elif new.domain == "event":
             at = dt_util.parse_datetime(new.state)
-            if old is not None and old.state == new.state or at is None or at.tzinfo is None or (abs((dt_util.utcnow() - at).total_seconds()) > event_fresh()):
+            if (
+                (old is not None and old.state == new.state)
+                or at is None
+                or at.tzinfo is None
+                or (abs((dt_util.utcnow() - at).total_seconds()) > event_fresh())
+            ):
                 return
-            said = str(new.attributes.get('event_type') or '')
+            said = str(new.attributes.get("event_type") or "")
             op_said = _attr(new, op_attrs())
-            self._piece(lock, op_of(str(op_said)) if op_said is not None else op_of(said), self._method_attr(new) or method_of(said), _attr(new, user_attrs()), None)
-        elif eid == d['tamper']:
-            if new.state == 'on' and old is not None and (old.state == 'off'):
-                self._piece(lock, 'tamper', None, None, None)
+            self._piece(
+                lock,
+                op_of(str(op_said)) if op_said is not None else op_of(said),
+                self._method_attr(new) or method_of(said),
+                _attr(new, user_attrs()),
+                None,
+            )
+        elif eid == d["tamper"]:
+            if new.state == "on" and old is not None and (old.state == "off"):
+                self._piece(lock, "tamper", None, None, None)
         elif new.state in NOT_A_STATE or (old is not None and old.state == new.state):
             return
-        elif eid in d['users']:
+        elif eid in d["users"]:
             self._piece(lock, None, None, new.state, None)
-        elif eid in d['methods']:
+        elif eid in d["methods"]:
             self._piece(lock, None, method_of(new.state), None, None)
         else:
-            self._piece(lock, op_of(new.state), self._method_attr(new) or method_of(new.state), _attr(new, user_attrs()), None)
+            self._piece(
+                lock, op_of(new.state), self._method_attr(new) or method_of(new.state), _attr(new, user_attrs()), None
+            )
 
     @staticmethod
     def _method_attr(state: State) -> str | None:
@@ -251,53 +327,60 @@ class Locks:
     def _piece(self, lock: str, op: str | None, method: str | None, user: Any, user_id: str | None) -> None:
         if isinstance(user, str) and (not user.strip().isdigit()) and ((m := method_of(user)) is not None):
             method, user = (method or m, None)
-        if op is None and method is None and (user in (None, '')) and (user_id is None):
+        if op is None and method is None and (user in (None, "")) and (user_id is None):
             return
         p = self._pending.get(lock)
         if p is None:
-            p = self._pending[lock] = {'op': None, 'method': None, 'user': None, 'user_id': None, 'at': dt_util.utcnow(), 'timer': None}
-            p['timer'] = async_call_later(self.hass, merge_s(), callback(lambda _now: self._finish(lock)))
-        if op is not None and (p['op'] is None or rank()[op] > rank()[p['op']]):
-            p['op'] = op
-        if method is not None and p['method'] is None:
-            p['method'] = method
-        if user not in (None, '') and p['user'] is None:
-            p['user'] = user
-        if user_id is not None and p['user_id'] is None:
-            p['user_id'] = user_id
-            p['method'] = p['method'] or 'app'
+            p = self._pending[lock] = {
+                "op": None,
+                "method": None,
+                "user": None,
+                "user_id": None,
+                "at": dt_util.utcnow(),
+                "timer": None,
+            }
+            p["timer"] = async_call_later(self.hass, merge_s(), callback(lambda _now: self._finish(lock)))
+        if op is not None and (p["op"] is None or rank()[op] > rank()[p["op"]]):
+            p["op"] = op
+        if method is not None and p["method"] is None:
+            p["method"] = method
+        if user not in (None, "") and p["user"] is None:
+            p["user"] = user
+        if user_id is not None and p["user_id"] is None:
+            p["user_id"] = user_id
+            p["method"] = p["method"] or "app"
 
     @callback
     def _finish(self, lock: str) -> None:
         p = self._pending.pop(lock, None)
-        if p is None or p['op'] is None:
+        if p is None or p["op"] is None:
             return
         self._fill(lock, p)
-        self.hass.async_create_task(self._told(lock, p))
+        spawn(self.hass, self._told(lock, p))
 
     def _fill(self, lock: str, p: dict[str, Any]) -> None:
         d = self.devices.get(lock) or {}
-        for key, eids in (('user', d.get('users') or []), ('method', d.get('methods') or [])):
+        for key, eids in (("user", d.get("users") or []), ("method", d.get("methods") or [])):
             if p[key] is not None:
                 continue
             for eid in eids:
                 st = self.hass.states.get(eid)
-                if st is None or st.state in NOT_A_STATE or st.state == '':
+                if st is None or st.state in NOT_A_STATE or st.state == "":
                     continue
-                if abs((st.last_reported - p['at']).total_seconds()) > merge_s():
+                if abs((st.last_reported - p["at"]).total_seconds()) > merge_s():
                     continue
-                p[key] = st.state if key == 'user' else method_of(st.state)
+                p[key] = st.state if key == "user" else method_of(st.state)
                 if p[key] is not None:
                     break
 
     async def _told(self, lock: str, p: dict[str, Any]) -> None:
-        op = p['op']
+        op = p["op"]
         user = await self._who(lock, p)
-        self.last[lock] = {'op': op, 'method': p['method'], 'user': user, 'at': p['at'].isoformat()}
+        self.last[lock] = {"op": op, "method": p["method"], "user": user, "at": p["at"].isoformat()}
         self._store.async_delay_save(lambda: self.last, 2)
         s = self.settings(lock)
         n = 1
-        if op == 'wrong':
+        if op == "wrong":
             now = time.monotonic()
             log = [t for t in self._wrong.get(lock, []) if now - t < wrong_window()] + [now]
             self._wrong[lock] = log
@@ -306,29 +389,29 @@ class Locks:
             self._wrong[lock] = []
             n = len(log)
         if op in alarm_ops():
-            if s.get('alarms') is False:
+            if s.get("alarms") is False:
                 return
-        elif not (op == 'unlock' and s.get('push') is True):
+        elif not (op == "unlock" and s.get("push") is True):
             return
-        await self._push(lock, op, p['method'], user, p['at'], n)
+        await self._push(lock, op, p["method"], user, p["at"], n)
 
     async def _who(self, lock: str, p: dict[str, Any]) -> str:
-        names = self.settings(lock).get('names') or {}
-        u = p['user']
-        if u not in (None, ''):
+        names = self.settings(lock).get("names") or {}
+        u = p["user"]
+        if u not in (None, ""):
             key = str(u).strip()
             if key in names:
                 return str(names[key])
             if key.isdigit():
-                return f'#{int(key)}'
-            return key[:t_cfg()['name_max']]
-        if p['user_id'] is not None and (user := (await self.hass.auth.async_get_user(p['user_id']))) is not None:
-            return user.name or ''
-        return ''
+                return f"#{int(key)}"
+            return key[: t_cfg()["name_max"]]
+        if p["user_id"] is not None and (user := (await self.hass.auth.async_get_user(p["user_id"]))) is not None:
+            return user.name or ""
+        return ""
 
     async def _words(self, english: bool) -> dict[str, str]:
-        with contained(_LOGGER, 'Hauflo: lock texts not loaded — the keys stand in for them'):
-            return await translation.async_get_translations(self.hass, 'en' if english else 'ru', 'exceptions', [DOMAIN])
+        with contained(_LOGGER, "Hauflo: lock texts not loaded — the keys stand in for them"):
+            return await translation.async_get_translations(self.hass, lang_code(not english), "exceptions", [DOMAIN])
         return {}
 
     async def _push(self, lock: str, op: str, method: str | None, user: str, at: Any, n: int) -> None:
@@ -337,57 +420,90 @@ class Locks:
             return
         got = await self._words(engine.english())
 
-        def word(key: str, fallback: str='') -> str:
-            return got.get(f'component.{DOMAIN}.exceptions.{key}.message') or fallback
-        what = word(f'lock_op_{op}', op).format(n=n)
-        if method and (by := word(f'lock_by_{method}')):
-            what = f'{what} {by}'
-        if user.startswith('#') and user[1:].isdigit():
-            user = word('lock_user_index', user).format(n=user[1:])
-        message = ' · '.join((x for x in (what, user, dt_util.as_local(at).strftime('%H:%M')) if x))
+        def word(key: str, fallback: str = "") -> str:
+            return got.get(f"component.{DOMAIN}.exceptions.{key}.message") or fallback
+
+        what = word(f"lock_op_{op}", op).format(n=n)
+        if method and (by := word(f"lock_by_{method}")):
+            what = f"{what} {by}"
+        if user.startswith("#") and user[1:].isdigit():
+            user = word("lock_user_index", user).format(n=user[1:])
+        message = " · ".join(x for x in (what, user, dt_util.as_local(at).strftime("%H:%M")) if x)
         name = engine.name_of(lock)
         critical = op in critical_ops()
-        rule = {'id': 'lock', 'title': name, 'priority': 'critical' if critical else 'normal', 'recipients': {'all': True, 'people': [], 'groups': [], 'phones': []}}
+        rule = {
+            "id": "lock",
+            "title": name,
+            "priority": "critical" if critical else "normal",
+            "recipients": {"all": True, "people": [], "groups": [], "phones": []},
+        }
         silent = not critical and bool(engine.quiet_now and engine.quiet_now())
-        await engine.send(rule, f"{icons().get(op, '')} {name}".strip(), message, tag=engine.tag(f'lock|{lock}|{op}'), critical=critical, silent=silent, targets=engine.ring_targets())
+        await engine.send(
+            rule,
+            f"{icons().get(op, '')} {name}".strip(),
+            message,
+            tag=engine.tag(f"lock|{lock}|{op}"),
+            critical=critical,
+            silent=silent,
+            targets=engine.ring_targets(),
+        )
 
-    async def act(self, eid: str, action: str, call_context: Any=None) -> None:
+    async def act(self, eid: str, action: str, call_context: Any = None) -> None:
         """`hauflo.lock`: lock always; unlock / open — the listed people only; open — a lock that can (feature OPEN)."""
         st = self.hass.states.get(eid)
-        if eid.split('.', 1)[0] != 'lock' or st is None:
-            raise ServiceValidationError(translation_domain=DOMAIN, translation_key='lock_unknown')
-        user_id = getattr(call_context, 'user_id', None)
-        if action != 'lock' and (not self.may_unlock(eid, user_id)):
-            raise ServiceValidationError(translation_domain=DOMAIN, translation_key='lock_no_rights')
-        if action == 'open' and (not int(st.attributes.get('supported_features') or 0) & LockEntityFeature.OPEN):
-            raise ServiceValidationError(translation_domain=DOMAIN, translation_key='lock_no_open')
+        if eid.split(".", 1)[0] != "lock" or st is None:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="lock_unknown")
+        user_id = getattr(call_context, "user_id", None)
+        if action != "lock" and (not self.may_unlock(eid, user_id)):
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="lock_no_rights")
+        if action == "open" and (not _can_open(st)):
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="lock_no_open")
         if eid in self._busy:
             return
         self._busy.add(eid)
         try:
-            await self.hass.services.async_call('lock', action, {'entity_id': eid}, blocking=True, context=call_context)
+            await self.hass.services.async_call("lock", action, {"entity_id": eid}, blocking=True, context=call_context)
         except HomeAssistantError as err:
-            raise HomeAssistantError(translation_domain=DOMAIN, translation_key='lock_failed') from err
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="lock_failed") from err
         finally:
             self._busy.discard(eid)
 
     def can_open(self, eid: str) -> bool:
         st = self.hass.states.get(eid)
-        return st is not None and bool(int(st.attributes.get('supported_features') or 0) & LockEntityFeature.OPEN)
+        return st is not None and _can_open(st)
 
     async def wizard(self, doors: list[dict[str, str]]) -> dict[str, Any]:
         """The wizard's «Замок» (GET /api/hauflo/foreign `lock_info`): each lock found (cloud — the poll and the hint; open — «Открыть дверь»), the HA people one may give the right to unlock, the intercom's doors to link."""
-        people = [{'id': u.id, 'name': str(u.name or '')[:t_cfg()['name_max']]} for u in await self.hass.auth.async_get_users() if u.is_active and (not u.system_generated)]
-        return {'seen': {eid: {'cloud': bool(self.cloud.get(eid)), 'open': self.can_open(eid)} for eid in sorted(self.devices)}, 'people': sorted(people, key=lambda p: (p['name'].casefold(), p['id']))[:t_cfg()['users_max']], 'doors': doors}
+        people = [
+            {"id": u.id, "name": str(u.name or "")[: t_cfg()["name_max"]]}
+            for u in await self.hass.auth.async_get_users()
+            if u.is_active and (not u.system_generated)
+        ]
+        return {
+            "seen": {
+                eid: {"cloud": bool(self.cloud.get(eid)), "open": self.can_open(eid)} for eid in sorted(self.devices)
+            },
+            "people": sorted(people, key=lambda p: (p["name"].casefold(), p["id"]))[: t_cfg()["users_max"]],
+            "doors": doors,
+        }
 
     def view(self, user_id: str | None) -> dict[str, dict[str, Any]]:
         """The cards' lock tile (house.py): the last event, the battery, the door, whether this person may unlock."""
         out: dict[str, dict[str, Any]] = {}
         for eid, d in self.devices.items():
             s = self.settings(eid)
-            poll = int(s.get('poll') or 0) if self.cloud.get(eid) else 0
-            out[eid] = {'last': self.last.get(eid), 'battery': d['battery'], 'door': s.get('door'), 'cloud': bool(self.cloud.get(eid)), 'poll': poll, 'can_unlock': self.may_unlock(eid, user_id), 'open': self.can_open(eid)}
+            poll = int(s.get("poll") or 0) if self.cloud.get(eid) else 0
+            out[eid] = {
+                "last": self.last.get(eid),
+                "battery": d["battery"],
+                "door": s.get("door"),
+                "cloud": bool(self.cloud.get(eid)),
+                "poll": poll,
+                "can_unlock": self.may_unlock(eid, user_id),
+                "open": self.can_open(eid),
+            }
         return out
+
 
 @callback
 def async_setup_services(hass: HomeAssistant, find: Callable[[], Locks | None]) -> None:
@@ -396,6 +512,7 @@ def async_setup_services(hass: HomeAssistant, find: Callable[[], Locks | None]) 
     async def _act(call: ServiceCall) -> None:
         locks = find()
         if locks is None:
-            raise ServiceValidationError(translation_domain=DOMAIN, translation_key='lock_unknown')
-        await locks.act(call.data['entity_id'], call.data['action'], call.context)
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="lock_unknown")
+        await locks.act(call.data["entity_id"], call.data["action"], call.context)
+
     hass.services.async_register(DOMAIN, SERVICE, _act, schema=SCHEMA)

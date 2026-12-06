@@ -1,44 +1,60 @@
+"""Hauflo's servers and the one way the agent reaches them: if one server cannot be downloaded from, the next is tried automatically."""
+
 from __future__ import annotations
+
 from collections.abc import Awaitable, Callable, Iterable
 import functools
 import json
 from pathlib import Path
 from typing import Any, TypeVar
+
 import aiohttp
-FILE = Path(__file__).with_name('servers.json')
-T = TypeVar('T')
+
+FILE = Path(__file__).with_name("servers.json")
+T = TypeVar("T")
 UNREACHABLE = (aiohttp.ClientConnectionError, TimeoutError, OSError)
 
-def _hosts(where: str, value: Any, prefix: str='https://') -> list[str]:
-    if not isinstance(value, list) or not value or (not all((isinstance(x, str) and x.startswith(prefix) and (not x.endswith('/')) for x in value))):
-        raise ValueError(f'servers.json {where}: a non-empty list of {prefix}… addresses without a trailing slash')
+
+def _hosts(where: str, value: Any, prefix: str = "https://") -> list[str]:
+    if (
+        not isinstance(value, list)
+        or not value
+        or (not all(isinstance(x, str) and x.startswith(prefix) and (not x.endswith("/")) for x in value))
+    ):
+        raise ValueError(f"servers.json {where}: a non-empty list of {prefix}… addresses without a trailing slash")
     return list(value)
 
-def load(path: Path=FILE) -> dict[str, Any]:
-    data = json.loads(path.read_text(encoding='utf-8'))
-    if data.get('version') != 1:
-        raise ValueError('servers.json: version 1 expected')
-    regions = data.get('regions')
+
+def load(path: Path = FILE) -> dict[str, Any]:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if data.get("version") != 1:
+        raise ValueError("servers.json: version 1 expected")
+    regions = data.get("regions")
     if not isinstance(regions, dict) or not regions:
-        raise ValueError('servers.json regions: a non-empty object')
+        raise ValueError("servers.json regions: a non-empty object")
     for name, hosts in regions.items():
-        _hosts(f'regions.{name}', hosts)
-    for key in ('default_region', 'pair_fallback_region'):
+        _hosts(f"regions.{name}", hosts)
+    for key in ("default_region", "pair_fallback_region"):
         if data.get(key) not in regions:
-            raise ValueError(f'servers.json {key}: one of the regions')
-    _hosts('mirrors', data.get('mirrors'))
-    _hosts('github_zip', [data.get('github_zip')])
+            raise ValueError(f"servers.json {key}: one of the regions")
+    _hosts("mirrors", data.get("mirrors"))
+    _hosts("github_zip", [data.get("github_zip")])
     return data
+
 
 @functools.cache
 def servers_cfg() -> dict[str, Any]:
+    """The servers list, servers.json, read on first use — off the event loop: async_setup_entry and the config flow preload it in the executor."""
     return load()
-regions_cfg = functools.cache(lambda: {k: tuple(v) for k, v in servers_cfg()['regions'].items()})
-default_region = functools.cache(lambda: servers_cfg()['default_region'])
-pair_fallback_region = functools.cache(lambda: servers_cfg()['pair_fallback_region'])
+
+
+regions_cfg = functools.cache(lambda: {k: tuple(v) for k, v in servers_cfg()["regions"].items()})
+default_region = functools.cache(lambda: servers_cfg()["default_region"])
+pair_fallback_region = functools.cache(lambda: servers_cfg()["pair_fallback_region"])
 default_server = functools.cache(lambda: regions_cfg()[default_region()][0])
 region_servers = functools.cache(lambda: {region: hosts[0] for region, hosts in regions_cfg().items()})
 pair_fallback_server = functools.cache(lambda: regions_cfg()[pair_fallback_region()][0])
+
 
 class GoodHosts:
     """The host of each region's list that answered last: tried first next time."""
@@ -52,26 +68,33 @@ class GoodHosts:
         if ours(h):
             self.by_region[tuple(_region_list(h))] = h
 
+
 def norm(server: str) -> str:
-    return str(server or '').strip().rstrip('/')
+    return str(server or "").strip().rstrip("/")
+
 
 def ours(server: str) -> bool:
     s = norm(server)
-    return any((s in hosts for hosts in regions_cfg().values()))
+    return any(s in hosts for hosts in regions_cfg().values())
+
 
 def _region_list(server: str) -> list[str]:
     s = norm(server)
     lists = [hosts for hosts in regions_cfg().values() if s in hosts]
-    return [h for h in lists[0] if all((h in other for other in lists))] if lists else [s]
+    return [h for h in lists[0] if all(h in other for other in lists)] if lists else [s]
 
-def same_region(server: str, good: GoodHosts | None=None) -> list[str]:
+
+def same_region(server: str, good: GoodHosts | None = None) -> list[str]:
     """The hosts the link to ``server`` may use, in the order to try: the last that answered (``good``), ``server``, the rest."""
     s = norm(server)
     allowed = _region_list(s)
     last = good.by_region.get(tuple(allowed)) if good is not None else None
     return list(dict.fromkeys([*([last] if last in allowed else []), s, *allowed]))
 
-async def first_answer[T](hosts: Iterable[str], attempt: Callable[[str], Awaitable[T]], good: GoodHosts | None=None) -> tuple[str, T]:
+
+async def first_answer[T](
+    hosts: Iterable[str], attempt: Callable[[str], Awaitable[T]], good: GoodHosts | None = None
+) -> tuple[str, T]:
     """``attempt(host)`` on each host in turn until one answers (kept in ``good``); raises the last «unreachable» when none does."""
     last: BaseException | None = None
     for host in hosts:
@@ -83,7 +106,8 @@ async def first_answer[T](hosts: Iterable[str], attempt: Callable[[str], Awaitab
         if good is not None:
             good.remember(host)
         return (host, result)
-    raise last if last is not None else aiohttp.ClientConnectionError('no host')
+    raise last if last is not None else aiohttp.ClientConnectionError("no host")
+
 
 def ws_url(host: str) -> str:
-    return norm(host).replace('https://', 'wss://', 1).replace('http://', 'ws://', 1) + '/api/agent/ws'
+    return norm(host).replace("https://", "wss://", 1).replace("http://", "ws://", 1) + "/api/agent/ws"

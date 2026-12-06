@@ -1,5 +1,7 @@
 """The SIP user agent's transport (UDP, one socket on the chosen address) with its transactions — a retransmitted request gets the same answer, our requests are retransmitted until answered (RFC 3261 §17, timers T1 / T2 / F) — plus the two registration roles: the agent registering on a panel's / a cloud's SIP server (`Registration`, digest), and the agent as the registrar of one account a panel registers to (`Registrar`, digest required)."""
+
 from __future__ import annotations
+
 import asyncio
 from collections import OrderedDict
 from collections.abc import Callable
@@ -9,9 +11,12 @@ import logging
 import secrets
 import time
 from typing import Any
+
 from ..guard import contained
 from . import sip
+
 _LOGGER = logging.getLogger(__name__)
+
 
 @dataclass
 class Timers:
@@ -20,15 +25,18 @@ class Timers:
     timeout: float
     cache: int
 
+
 class Endpoint(asyncio.DatagramProtocol):
     """One UDP socket for every door."""
 
-    def __init__(self, on_request: Callable[[sip.Message, tuple[str, int]], None], timers: Timers, user_agent: str) -> None:
+    def __init__(
+        self, on_request: Callable[[sip.Message, tuple[str, int]], None], timers: Timers, user_agent: str
+    ) -> None:
         self.on_request = on_request
         self.timers = timers
         self.user_agent = user_agent
         self.transport: asyncio.DatagramTransport | None = None
-        self.host = ''
+        self.host = ""
         self.port = 0
         self._answers: OrderedDict[tuple[str, str, str], tuple[bytes, tuple[str, int]]] = OrderedDict()
         self._waiting: dict[str, asyncio.Future[sip.Message]] = {}
@@ -37,7 +45,7 @@ class Endpoint(asyncio.DatagramProtocol):
     async def start(self, host: str, port: int) -> None:
         loop = asyncio.get_running_loop()
         self.transport, _ = await loop.create_datagram_endpoint(lambda: self, local_addr=(host, port))
-        self.host, self.port = self.transport.get_extra_info('sockname')[:2]
+        self.host, self.port = self.transport.get_extra_info("sockname")[:2]
 
     def stop(self) -> None:
         if self.transport is not None:
@@ -65,19 +73,19 @@ class Endpoint(asyncio.DatagramProtocol):
                 pass
             return
         key = self._key(msg)
-        if msg.method != 'ACK' and key in self._answers:
+        if msg.method != "ACK" and key in self._answers:
             raw, _ = self._answers[key]
             self._raw(raw, src)
             return
-        with contained(_LOGGER, 'Hauflo intercom: request not handled', level=logging.ERROR):
+        with contained(_LOGGER, "Hauflo intercom: request not handled", level=logging.ERROR):
             self.on_request(msg, src)
 
     @staticmethod
     def _key(msg: sip.Message) -> tuple[str, str, str]:
-        return (msg.branch, msg.call_id, msg.cseq[1] or (msg.method or ''))
+        return (msg.branch, msg.call_id, msg.cseq[1] or (msg.method or ""))
 
     def error_received(self, exc: Exception) -> None:
-        _LOGGER.debug('Hauflo intercom: socket error %s', exc)
+        _LOGGER.debug("Hauflo intercom: socket error %s", exc)
 
     def _raw(self, raw: bytes, to: tuple[str, int]) -> None:
         if self.transport is not None:
@@ -85,8 +93,8 @@ class Endpoint(asyncio.DatagramProtocol):
             self.tx += 1
 
     def send(self, msg: sip.Message, to: tuple[str, int]) -> None:
-        if msg.get('user-agent') is None and msg.get('server') is None:
-            msg.headers.append(('User-Agent' if msg.method else 'Server', self.user_agent))
+        if msg.get("user-agent") is None and msg.get("server") is None:
+            msg.headers.append(("User-Agent" if msg.method else "Server", self.user_agent))
         self._raw(msg.to_bytes(), to)
 
     def reply(self, req: sip.Message, to: tuple[str, int], status: int, reason: str, **kw: Any) -> sip.Message:
@@ -123,12 +131,28 @@ class Endpoint(asyncio.DatagramProtocol):
             wait = min(wait * 2, self.timers.t2)
 
     def via(self, host: str, port: int) -> tuple[str, str]:
-        return ('Via', f'SIP/2.0/UDP {host}:{port};branch={sip.new_branch()};rport')
+        return ("Via", f"SIP/2.0/UDP {host}:{port};branch={sip.new_branch()};rport")
+
 
 class Registration:
     """The agent's account on a SIP server (a Dahua panel's own, a cloud's): REGISTER with digest, refreshed before it runs out, retried after a failure."""
 
-    def __init__(self, ep: Endpoint, server: tuple[str, int], domain: str, user: str, password: str, contact: tuple[str, int], *, expires: int, retry: float, keepalive: float, nat: bool, on_change: Callable[[], None], extra: Callable[[sip.Message], None] | None=None) -> None:
+    def __init__(
+        self,
+        ep: Endpoint,
+        server: tuple[str, int],
+        domain: str,
+        user: str,
+        password: str,
+        contact: tuple[str, int],
+        *,
+        expires: int,
+        retry: float,
+        keepalive: float,
+        nat: bool,
+        on_change: Callable[[], None],
+        extra: Callable[[sip.Message], None] | None = None,
+    ) -> None:
         self.ep, self.server, self.domain = (ep, server, domain)
         self.extra = extra
         self.user, self.password = (user, password)
@@ -154,7 +178,7 @@ class Registration:
             self._task = None
         if self.registered and self.ep.transport is not None:
             self.registered = False
-            with contained(_LOGGER, 'Hauflo intercom: unregister (expires 0) not sent'):
+            with contained(_LOGGER, "Hauflo intercom: unregister (expires 0) not sent"):
                 async with asyncio.timeout(2):
                     await self.register(0)
 
@@ -164,8 +188,8 @@ class Registration:
             try:
                 ok = await self.register(self.expires)
             except Exception as err:
-                _LOGGER.warning('Hauflo: intercom SIP registration failed, retrying', exc_info=True)
-                self.error = f'error: {err}'
+                _LOGGER.warning("Hauflo: intercom SIP registration failed, retrying", exc_info=True)
+                self.error = f"error: {err}"
             self.on_change()
             if not ok:
                 await asyncio.sleep(self.retry)
@@ -174,13 +198,23 @@ class Registration:
             while (left := (until - time.monotonic())) > 0:
                 await asyncio.sleep(min(left, self.keepalive) if self.nat else left)
                 if self.nat and self.ep.transport is not None and (until - time.monotonic() > 0):
-                    self.ep.transport.sendto(b'\r\n\r\n', self.server)
+                    self.ep.transport.sendto(b"\r\n\r\n", self.server)
 
     def _build(self, expires: int) -> sip.Message:
         self.cseq += 1
         host, port = self.public if self.nat and self.public else self.contact
-        msg = sip.Message(method='REGISTER', uri=f'sip:{self.domain}')
-        msg.headers = [self.ep.via(*self.contact), ('Max-Forwards', '70'), ('From', f'<{sip.sip_uri(self.user, self.domain)}>;tag={self.tag}'), ('To', f'<{sip.sip_uri(self.user, self.domain)}>'), ('Call-ID', self.call_id), ('CSeq', f'{self.cseq} REGISTER'), ('Contact', f'<{sip.sip_uri(self.user, host, port)}>'), ('Expires', str(expires)), ('Allow', 'INVITE, ACK, CANCEL, BYE, OPTIONS, INFO, NOTIFY')]
+        msg = sip.Message(method="REGISTER", uri=f"sip:{self.domain}")
+        msg.headers = [
+            self.ep.via(*self.contact),
+            ("Max-Forwards", "70"),
+            ("From", f"<{sip.sip_uri(self.user, self.domain)}>;tag={self.tag}"),
+            ("To", f"<{sip.sip_uri(self.user, self.domain)}>"),
+            ("Call-ID", self.call_id),
+            ("CSeq", f"{self.cseq} REGISTER"),
+            ("Contact", f"<{sip.sip_uri(self.user, host, port)}>"),
+            ("Expires", str(expires)),
+            ("Allow", "INVITE, ACK, CANCEL, BYE, OPTIONS, INFO, NOTIFY"),
+        ]
         if self.extra is not None:
             self.extra(msg)
         return msg
@@ -191,16 +225,21 @@ class Registration:
         for _ in range(2):
             if resp is None or resp.status not in (401, 407):
                 break
-            header = 'WWW-Authenticate' if resp.status == 401 else 'Proxy-Authenticate'
-            chal = sip.parse_auth(resp.get(header) or '')
+            header = "WWW-Authenticate" if resp.status == 401 else "Proxy-Authenticate"
+            chal = sip.parse_auth(resp.get(header) or "")
             msg = self._build(expires)
-            msg.headers.append(('Authorization' if resp.status == 401 else 'Proxy-Authorization', sip.authorization('REGISTER', msg.uri or '', self.user, self.password, chal)))
+            msg.headers.append(
+                (
+                    "Authorization" if resp.status == 401 else "Proxy-Authorization",
+                    sip.authorization("REGISTER", msg.uri or "", self.user, self.password, chal),
+                )
+            )
             resp = await self.ep.request(msg, self.server)
         if resp is None:
-            self.registered, self.error = (False, 'no_answer')
+            self.registered, self.error = (False, "no_answer")
             return False
         if resp.status != 200:
-            self.registered, self.error = (False, f'{resp.status} {resp.reason}'.strip())
+            self.registered, self.error = (False, f"{resp.status} {resp.reason}".strip())
             return False
         if expires == 0:
             return True
@@ -212,21 +251,24 @@ class Registration:
             return await self.register(expires)
         return True
 
+
 def _granted(resp: sip.Message, asked: int) -> int:
-    for c in resp.get_all('contact'):
-        if (e := sip.param(c, 'expires')) and e.isdigit():
+    for c in resp.get_all("contact"):
+        if (e := sip.param(c, "expires")) and e.isdigit():
             return int(e)
-    e = resp.get('expires')
+    e = resp.get("expires")
     return int(e) if e and e.strip().isdigit() else asked
 
+
 def _seen(resp: sip.Message) -> tuple[str, int] | None:
-    via = resp.get('via') or ''
-    host = sip.param(via, 'received')
-    port = sip.param(via, 'rport')
+    via = resp.get("via") or ""
+    host = sip.param(via, "received")
+    port = sip.param(via, "rport")
     if not host and (not (port and port.isdigit())):
         return None
-    sent = sip.host_port(via.split(';', 1)[0].split()[-1] if via.split() else '')
+    sent = sip.host_port(via.split(";", 1)[0].split()[-1] if via.split() else "")
     return (host or sent[0], int(port) if port and port.isdigit() else sent[1])
+
 
 @dataclass
 class Binding:
@@ -234,6 +276,7 @@ class Binding:
     source: tuple[str, int]
     until: float
     at: float
+
 
 class Registrar:
     """The registrar of one account: digest required (no REGISTER is ever taken without the password), nonces of ours only and for a while."""
@@ -253,28 +296,51 @@ class Registrar:
         self._nonces[n] = now
         return n
 
-    def check(self, req: sip.Message, src: tuple[str, int], user: str, password: str) -> tuple[int, str, list[tuple[str, str]], Binding | None]:
+    def check(
+        self, req: sip.Message, src: tuple[str, int], user: str, password: str
+    ) -> tuple[int, str, list[tuple[str, str]], Binding | None]:
         """(status, reason, headers, the binding to keep — None: unregister / refused)."""
-        auth_hdr = req.get('authorization')
+        auth_hdr = req.get("authorization")
         if not auth_hdr:
-            return (401, 'Unauthorized', [('WWW-Authenticate', sip.challenge(self.realm, self.nonce()))], None)
+            return (401, "Unauthorized", [("WWW-Authenticate", sip.challenge(self.realm, self.nonce()))], None)
         auth = sip.parse_auth(auth_hdr)
-        fresh = auth.get('nonce') in self._nonces and time.monotonic() - self._nonces[auth.get('nonce', '')] < self.nonce_ttl
+        fresh = (
+            auth.get("nonce") in self._nonces
+            and time.monotonic() - self._nonces[auth.get("nonce", "")] < self.nonce_ttl
+        )
         if not fresh:
-            return (401, 'Unauthorized', [('WWW-Authenticate', sip.challenge(self.realm, self.nonce()) + ', stale=true')], None)
-        if auth.get('username') != user or auth.get('realm') != self.realm or (not sip.verify('REGISTER', auth, password)):
+            return (
+                401,
+                "Unauthorized",
+                [("WWW-Authenticate", sip.challenge(self.realm, self.nonce()) + ", stale=true")],
+                None,
+            )
+        if (
+            auth.get("username") != user
+            or auth.get("realm") != self.realm
+            or (not sip.verify("REGISTER", auth, password))
+        ):
             self.failures += 1
-            self.last_failure = auth.get('username') or '?'
-            return (403, 'Forbidden', [], None)
-        contacts = req.get_all('contact')
-        expires_hdr = req.get('expires')
+            self.last_failure = auth.get("username") or "?"
+            return (403, "Forbidden", [], None)
+        contacts = req.get_all("contact")
+        expires_hdr = req.get("expires")
         asked = int(expires_hdr) if expires_hdr and expires_hdr.strip().isdigit() else self.max_expires
-        contact = contacts[0] if contacts else ''
-        if contact and (e := sip.param(contact, 'expires')) and e.isdigit():
+        contact = contacts[0] if contacts else ""
+        if contact and (e := sip.param(contact, "expires")) and e.isdigit():
             asked = int(e)
-        if contact.strip() == '*' or asked == 0 or (not contact):
-            return (200, 'OK', [], None)
+        if contact.strip() == "*" or asked == 0 or (not contact):
+            return (200, "OK", [], None)
         granted = min(asked, self.max_expires)
         now = time.time()
         binding = Binding(sip.uri_of(contact), src, now + granted, now)
-        return (200, 'OK', [('Contact', f'<{binding.contact}>;expires={granted}'), ('Expires', str(granted)), ('Date', time.strftime('%a, %d %b %Y %H:%M:%S GMT', time.gmtime()))], binding)
+        return (
+            200,
+            "OK",
+            [
+                ("Contact", f"<{binding.contact}>;expires={granted}"),
+                ("Expires", str(granted)),
+                ("Date", time.strftime("%a, %d %b %Y %H:%M:%S GMT", time.gmtime())),
+            ],
+            binding,
+        )

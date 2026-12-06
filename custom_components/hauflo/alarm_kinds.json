@@ -1,0 +1,117 @@
+{
+  "kinds": {
+    "danger": [
+      "moisture",
+      "smoke",
+      "gas",
+      "carbon_monoxide"
+    ],
+    "upkeep": [
+      "battery",
+      "battery_charging",
+      "opening",
+      "door",
+      "window",
+      "garage_door",
+      "lock",
+      "cold",
+      "heat",
+      "update"
+    ],
+    "fault": [
+      "problem",
+      "connectivity",
+      "running",
+      "safety",
+      "power",
+      "plug",
+      "tamper"
+    ]
+  },
+  "danger_words": {
+    "carbon_monoxide": "^(?:угарн|co(?![a-z0-9])|monoxide|ugarn)",
+    "gas": "^(?:газ(?:а|у|ом|е)?(?![а-яё])|газов|газоанализ|метан|gas(?![a-z])|methan|metan)",
+    "smoke": "^(?:дым|огон[ьё](?![а-яё])|огн(?:я|ю|ем|е)(?![а-яё])|пожар|противопожарн|smoke(?!house|stack|r)|fire(?![a-z])|dym|pozhar|возгоран|rauch(?!abzug|gas)|feuer|brandmelder)"
+  },
+  "danger_default": "moisture",
+  "danger_not": "shutoff",
+  "upkeep_words": "фильтр|filter|расходн|consumabl|(?<!кон)соль|(?<!кон)соли|salt|уровень воды|water level|долейте|refill|щётк|щетк|brush|мешок|dust bag",
+  "todo_of": {
+    "moisture": "moisture",
+    "smoke": "smoke",
+    "gas": "gas",
+    "carbon_monoxide": "carbon_monoxide",
+    "battery": "battery",
+    "battery_charging": "battery",
+    "opening": "open",
+    "door": "open",
+    "window": "open",
+    "garage_door": "open",
+    "lock": "open",
+    "cold": "temp",
+    "heat": "temp",
+    "update": "update"
+  },
+  "todo": {
+    "moisture": {
+      "ru": "Перекройте воду: закройте кран на вводе (обычно у счётчика). Потом проверьте место протечки.",
+      "en": "Shut the water off: close the main valve (usually by the meter). Then check where it leaks."
+    },
+    "moisture_valve": {
+      "ru": "Перекройте воду — кнопка «{valve}» ниже (или кран на вводе у счётчика). Потом проверьте место протечки.",
+      "en": "Shut the water off — the “{valve}” button below (or the main valve by the meter). Then check where it leaks."
+    },
+    "smoke": {
+      "ru": "Если видите дым или огонь — выйдите на улицу и звоните 112.",
+      "en": "If you see smoke or fire, go outside and call emergency services."
+    },
+    "gas": {
+      "ru": "Не включайте свет и огонь, откройте окна, выйдите и звоните 112.",
+      "en": "Don't switch lights or flames on; open the windows, get out and call emergency services."
+    },
+    "carbon_monoxide": {
+      "ru": "Откройте окна, выйдите на воздух и звоните 112.",
+      "en": "Open the windows, get outside and call emergency services."
+    },
+    "battery": {
+      "ru": "Замените батарейку в устройстве — это можно сделать самим.",
+      "en": "Replace the device's battery — you can do it yourself."
+    },
+    "open": {
+      "ru": "Проверьте, закрыто ли, и закройте, если открыто не нарочно.",
+      "en": "Check it and close it if it was left open by mistake."
+    },
+    "temp": {
+      "ru": "Проверьте окна и отопление в помещении. Если температура не вернётся в норму — сообщите сервису.",
+      "en": "Check the windows and the heating in the room. If the temperature doesn't settle, tell your service."
+    },
+    "update": {
+      "ru": "Доступно обновление — установите, когда будет удобно.",
+      "en": "An update is available — install it when convenient."
+    },
+    "supply": {
+      "ru": "Замените или пополните расходник (фильтр, соль, вода) — это можно сделать самим.",
+      "en": "Replace or refill the consumable (filter, salt, water) — you can do it yourself."
+    },
+    "upkeep": {
+      "ru": "Это обслуживание, а не поломка — проверьте устройство сами. Если не помогло — сообщите сервису.",
+      "en": "This is upkeep, not a breakdown — check the device yourself. If that doesn't help, tell your service."
+    },
+    "fault_call": {
+      "ru": "Это неисправность оборудования. Позвоните сервису — телефон в «Настройках».",
+      "en": "Equipment fault. Call your service — the number is in “Settings”."
+    },
+    "fault": {
+      "ru": "Это неисправность оборудования. Сообщите сервису.",
+      "en": "Equipment fault. Please contact your service."
+    },
+    "pushed": {
+      "ru": "Уведомление отправлено на телефоны (получено ли — неизвестно, пока кто-то не нажмёт «Принять»).",
+      "en": "Sent to the phones (whether it arrived isn't known until someone taps “Accept”)."
+    },
+    "repeats": {
+      "ru": "«Принять» снимает повторы.",
+      "en": "“Accept” stops the repeats."
+    }
+  }
+}

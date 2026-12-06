@@ -1,14 +1,20 @@
 """The base of every diagnostics detector."""
+
 from __future__ import annotations
+
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
+
 from homeassistant.core import State
+
 from .common import observe_h, round2
+
 if TYPE_CHECKING:
     from .engine import Insights
 
+
 class CanonAttr:
-    """A class attribute taken from the canon (tuning.json) on its first read, then kept on the class: the detectors' kinds and domains without a file read at import (HA core review: no I/O at import)."""
+    """A class attribute taken from the canon (tuning.json) on its first read, then kept on the class, so no file is read at import."""
 
     def __init__(self, fn: Callable[[], Any]) -> None:
         self.fn = fn
@@ -21,14 +27,17 @@ class CanonAttr:
         setattr(owner, self.name, value)
         return value
 
+
 class Detector:
     """One kind of «off its own norm»."""
-    name = ''
+
+    name = ""
     domains: tuple[str, ...] | None = ()
     KINDS: tuple[str, ...] = ()
-    UNIT = ''
-    DEV: tuple[str, str] = ('', '')
+    UNIT = ""
+    DEV: tuple[str, str] = ("", "")
     diagnostic = False
+    reads_absence = False
 
     def __init__(self, ctx: Insights) -> None:
         self.ctx = ctx
@@ -46,7 +55,7 @@ class Detector:
         """A state change with the state before it (a detector that counts transitions); by default — the new state."""
         self.on_state(new, now)
 
-    def on_learned(self, eid: str, direction: str, rate: float, now: float, gap: float | None=None) -> None:
+    def on_learned(self, eid: str, direction: str, rate: float, now: float, gap: float | None = None) -> None:
         """ClimateEffect learned a clean episode's rate (°C/h, from `gap` °C away) — a detector following the trend listens."""
 
     def tick(self, now: float) -> None:
@@ -63,11 +72,12 @@ class Detector:
         return []
 
     def progress(self, kind: str, eid: str, now: float) -> dict[str, Any]:
-        return {'ready': {'norm': None, 'unit': self.UNIT, 'n': 0}}
+        """The detector's progress: learning{have, need, hours, needH} or ready{norm, unit, n} — a detector with a fixed bar is ready at once."""
+        return {"ready": {"norm": None, "unit": self.UNIT, "n": 0}}
 
     def excluded(self, kind: str, eid: str) -> str | None:
         """Why it is not judged at all (air_handler | hidden | no_outdoor | coarse_battery | season), None — judged."""
-        return None if self.ctx.visible(eid, self.diagnostic) else 'hidden'
+        return None if self.ctx.visible(eid, self.diagnostic) else "hidden"
 
     def episodes(self, eid: str) -> list[dict[str, Any]]:
         return []
@@ -77,24 +87,36 @@ class Detector:
         return {}
 
     def inputs(self, kind: str, eid: str) -> list[dict[str, Any]]:
-        return [{'role': 'self', 'entityId': eid}]
+        """What the check reads: the entity itself and every other signal that takes part in it."""
+        return [{"role": "self", "entityId": eid}]
 
     def reset(self, eid: str, kind: str) -> None:
         """«Сбросить обучение»: its norms of this entity forgotten (learned anew)."""
 
     def learning(self, eid: str, have: int, need: int, now: float) -> dict[str, Any]:
-        return {'learning': {'have': have, 'need': need, 'hours': round2(self.ctx.hours_seen(self.name, eid, now)), 'needH': observe_h()}}
+        return {
+            "learning": {
+                "have": have,
+                "need": need,
+                "hours": round2(self.ctx.hours_seen(self.name, eid, now)),
+                "needH": observe_h(),
+            }
+        }
 
-    def state(self, eid: str, now: float, kind: str | None=None, open_items: dict[str, dict[str, Any]] | None=None) -> dict[str, Any]:
+    def state(
+        self, eid: str, now: float, kind: str | None = None, open_items: dict[str, dict[str, Any]] | None = None
+    ) -> dict[str, Any]:
         """One of learning / ready / deviation{since, was, now} / normal{by, at} / excluded{reason}."""
-        kind = kind or next((k for k, e in self.keys() if e == eid), self.KINDS[0] if self.KINDS else '')
-        key = f'{kind}|{eid}'
+        kind = kind or next((k for k, e in self.keys() if e == eid), self.KINDS[0] if self.KINDS else "")
+        key = f"{kind}|{eid}"
         if (why := self.excluded(kind, eid)) is not None:
-            return {'excluded': {'reason': why}}
+            return {"excluded": {"reason": why}}
         f = self.ctx.finding(key)
-        if f and f.get('normal'):
-            return {'normal': {'by': f.get('by'), 'at': f.get('at')}}
-        opened = open_items if open_items is not None else {i['key']: i for i in self.items(now)}
+        if f and f.get("normal"):
+            return {"normal": {"by": f.get("by"), "at": f.get("at")}}
+        opened = open_items if open_items is not None else {i["key"]: i for i in self.items(now)}
         if (item := opened.get(key)) is not None:
-            return {'deviation': {'since': item['since'], 'was': item.get(self.DEV[0]), 'now': item.get(self.DEV[1])}}
+            return {"deviation": {"since": item["since"], "was": item.get(self.DEV[0]), "now": item.get(self.DEV[1])}}
+        if not self.reads_absence and self.ctx.no_data(eid):
+            return {"excluded": {"reason": "no_data"}}
         return self.progress(kind, eid, now)

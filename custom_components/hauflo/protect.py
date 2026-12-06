@@ -1,23 +1,34 @@
+"""Sticky protection: a gate, garage door or door cover the agent once saw stays protected, with its KNX entity and the addresses that open it."""
+
 from __future__ import annotations
+
 from collections.abc import Callable
 import functools
 from typing import Any
+
 from homeassistant.components.http import KEY_HASS, HomeAssistantView
 from homeassistant.core import HomeAssistant, ServiceCall, callback
 from homeassistant.exceptions import ServiceValidationError, Unauthorized
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.service import async_register_admin_service
 import voluptuous as vol
+
 from .const import DOMAIN
+from .listtext import list_text
 from .storage import HaufloStore
 from .tuning import tuning
-STORE_KEY = f'{DOMAIN}.protected'
-DATA = f'{DOMAIN}_protected'
-SERVICE = 'unprotect'
-max_mark = functools.cache(lambda: tuning()['ownership']['protect_max'])
-SCHEMA = vol.Schema({vol.Optional('entity_id'): cv.entity_ids, vol.Optional('group_address'): vol.All(cv.ensure_list, [cv.string])})
+
+STORE_KEY = f"{DOMAIN}.protected"
+DATA = f"{DOMAIN}_protected"
+SERVICE = "unprotect"
+max_mark = functools.cache(lambda: tuning()["ownership"]["protect_max"])
+SCHEMA = vol.Schema(
+    {vol.Optional("entity_id"): cv.entity_ids, vol.Optional("group_address"): vol.All(cv.ensure_list, [cv.string])}
+)
+
 
 class Marks:
+    """KNX unique ids and group-address keys (their raw numbers) that stay protected: the agent's own and the ones remembered from earlier."""
 
     def __init__(self, hass: HomeAssistant) -> None:
         self._uids: set[str] = set()
@@ -29,10 +40,10 @@ class Marks:
 
     async def async_load(self) -> None:
         data = await self._store.async_load() or {}
-        own = data.get('own') if isinstance(data.get('own'), dict) else data
-        self._uids = {str(u) for u in own.get('uids') or []}
-        self._gas = {str(g) for g in own.get('gas') or []}
-        deploy = data.get('deploy') if 'own' in data and isinstance(data.get('deploy'), dict) else {}
+        own: Any = data.get("own") if isinstance(data.get("own"), dict) else data
+        self._uids = {str(u) for u in own.get("uids") or []}
+        self._gas = {str(g) for g in own.get("gas") or []}
+        deploy: Any = data.get("deploy") if "own" in data and isinstance(data.get("deploy"), dict) else {}
         self.deploy = {str(u): {str(g) for g in gas or []} for u, gas in deploy.items()}
         self._union()
 
@@ -41,7 +52,12 @@ class Marks:
         self.gas = self._gas.union(*self.deploy.values())
 
     def _data(self) -> dict[str, Any]:
-        return {'uids': sorted(self.uids), 'gas': sorted(self.gas), 'own': {'uids': sorted(self._uids), 'gas': sorted(self._gas)}, 'deploy': {u: sorted(g) for u, g in sorted(self.deploy.items())}}
+        return {
+            "uids": sorted(self.uids),
+            "gas": sorted(self.gas),
+            "own": {"uids": sorted(self._uids), "gas": sorted(self._gas)},
+            "deploy": {u: sorted(g) for u, g in sorted(self.deploy.items())},
+        }
 
     def _save(self) -> None:
         self._union()
@@ -84,9 +100,11 @@ class Marks:
     async def async_remove(self) -> None:
         await self._store.async_remove()
 
+
 def marks(hass: HomeAssistant | None) -> Marks | None:
-    data = getattr(hass, 'data', None)
+    data = getattr(hass, "data", None)
     return data.get(DATA) if data is not None else None
+
 
 async def async_load(hass: HomeAssistant) -> Marks:
     """Load the marks once per HA run (the entry's setup; a reload keeps them)."""
@@ -97,8 +115,15 @@ async def async_load(hass: HomeAssistant) -> Marks:
     hass.data[DATA] = m
     return m
 
+
 @callback
-def async_setup_service(hass: HomeAssistant, loaded: Callable[[], Any], marks_of: Callable[[str], tuple[str | None, set[str]]], ga_key: Callable[[Any], str | None], refresh: Callable[[], None]) -> None:
+def async_setup_service(
+    hass: HomeAssistant,
+    loaded: Callable[[], Any],
+    marks_of: Callable[[str], tuple[str | None, set[str]]],
+    ga_key: Callable[[Any], str | None],
+    refresh: Callable[[], None],
+) -> None:
     """The admin-only «hauflo.unprotect», registered once for HA's whole run (integration setup)."""
 
     async def handle(call: ServiceCall) -> None:
@@ -107,56 +132,72 @@ def async_setup_service(hass: HomeAssistant, loaded: Callable[[], Any], marks_of
             raise Unauthorized(context=call.context)
         loaded()
         if (m := marks(hass)) is None:
-            raise ServiceValidationError(translation_domain=DOMAIN, translation_key='not_loaded')
-        if not (call.data.get('entity_id') or call.data.get('group_address')):
-            raise ServiceValidationError(translation_domain=DOMAIN, translation_key='unprotect_empty')
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="not_loaded")
+        if not (call.data.get("entity_id") or call.data.get("group_address")):
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="unprotect_empty")
         uids, gas, missed = (set(), set(), [])
-        for eid in call.data.get('entity_id') or []:
+        for eid in call.data.get("entity_id") or []:
             uid, opening = marks_of(eid)
             if uid is None:
                 missed.append(eid)
             else:
                 uids.add(uid)
             gas |= opening
-        for ga in call.data.get('group_address') or []:
+        for ga in call.data.get("group_address") or []:
             if (key := ga_key(ga)) is None:
                 missed.append(str(ga))
             else:
                 gas.add(key)
         if missed or not (uids or gas):
-            raise ServiceValidationError(translation_domain=DOMAIN, translation_key='unprotect_nothing', translation_placeholders={'items': ', '.join(missed) or '—'})
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="unprotect_nothing",
+                translation_placeholders={"items": list_text(missed) or "—"},
+            )
         m.clear(uids, gas)
         refresh()
+
     async_register_admin_service(hass, DOMAIN, SERVICE, handle, schema=SCHEMA)
+
 
 class ProtectView(HomeAssistantView):
     """The deploy names what is a gate's / an electric lock's relay (red-team 2, A1): marked, it stays protected."""
-    url = '/api/hauflo/protect'
-    name = 'api:hauflo:protect'
+
+    url = "/api/hauflo/protect"
+    name = "api:hauflo:protect"
     requires_auth = True
 
-    def __init__(self, mark: Callable[[HomeAssistant, list[str]], list[str]], unmark: Callable[[HomeAssistant, list[str]], list[str]]) -> None:
+    def __init__(
+        self,
+        mark: Callable[[HomeAssistant, list[str]], list[str]],
+        unmark: Callable[[HomeAssistant, list[str]], list[str]],
+    ) -> None:
         self._mark = mark
         self._unmark = unmark
 
     async def post(self, request):
-        if not request['hass_user'].is_admin:
-            return self.json_message('admin only', 403)
+        if not request["hass_user"].is_admin:
+            return self.json_message("admin only", 403)
         try:
             body = await request.json()
         except ValueError:
-            return self.json_message('invalid JSON', 400)
-        ids = body.get('entity_ids') if isinstance(body, dict) else None
+            return self.json_message("invalid JSON", 400)
+        ids = body.get("entity_ids") if isinstance(body, dict) else None
         if not _ids_ok(ids):
-            return self.json_message('entity_ids: a list of entity ids expected', 400)
-        off = body.get('unmark', [])
+            return self.json_message("entity_ids: a list of entity ids expected", 400)
+        off = body.get("unmark", [])
         if not _ids_ok(off) or set(off) & set(ids):
-            return self.json_message('unmark: a list of entity ids, none of entity_ids, expected', 400)
+            return self.json_message("unmark: a list of entity ids, none of entity_ids, expected", 400)
         hass = request.app[KEY_HASS]
         if marks(hass) is None:
-            return self.json_message('not ready', 409)
+            return self.json_message("not ready", 409)
         unmarked = self._unmark(hass, off) if off else []
-        return self.json({'marked': self._mark(hass, ids), 'unmarked': unmarked})
+        return self.json({"marked": self._mark(hass, ids), "unmarked": unmarked})
+
 
 def _ids_ok(ids: Any) -> bool:
-    return isinstance(ids, list) and len(ids) <= max_mark() and all((isinstance(x, str) and cv.valid_entity_id(x) for x in ids))
+    return (
+        isinstance(ids, list)
+        and len(ids) <= max_mark()
+        and all(isinstance(x, str) and cv.valid_entity_id(x) for x in ids)
+    )

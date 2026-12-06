@@ -1,0 +1,80 @@
+{
+  "events": {
+    "lovelace_updated": [
+      "url_path"
+    ],
+    "entity_registry_updated": [
+      "entity_id",
+      "old_entity_id"
+    ],
+    "device_registry_updated": [
+      "device_id"
+    ],
+    "label_registry_updated": [
+      "label_id"
+    ],
+    "area_registry_updated": [
+      "area_id"
+    ],
+    "category_registry_updated": [
+      "category_id"
+    ],
+    "user_added": [
+      "user_id"
+    ],
+    "user_updated": [
+      "user_id"
+    ],
+    "user_removed": [
+      "user_id"
+    ],
+    "themes_updated": []
+  },
+  "event_constants": {
+    "EVENT_LOVELACE_UPDATED": "lovelace_updated",
+    "EVENT_ENTITY_REGISTRY_UPDATED": "entity_registry_updated",
+    "EVENT_DEVICE_REGISTRY_UPDATED": "device_registry_updated",
+    "EVENT_LABEL_REGISTRY_UPDATED": "label_registry_updated",
+    "EVENT_AREA_REGISTRY_UPDATED": "area_registry_updated",
+    "EVENT_CATEGORY_REGISTRY_UPDATED": "category_registry_updated",
+    "EVENT_USER_ADDED": "user_added",
+    "EVENT_USER_UPDATED": "user_updated",
+    "EVENT_USER_REMOVED": "user_removed"
+  },
+  "writers": [
+    "alarm_form",
+    "automations",
+    "combos",
+    "dashboards",
+    "exposure",
+    "foreign",
+    "guest",
+    "house",
+    "independent",
+    "named",
+    "ownership",
+    "remove",
+    "retired",
+    "room_pictures",
+    "rules",
+    "scenes",
+    "theme"
+  ],
+  "write_calls": [
+    "async_update_entity",
+    "async_update_entity_options",
+    "async_update_device",
+    "async_remove_device",
+    "async_create_user",
+    "async_remove_user",
+    "async_update_user"
+  ],
+  "registry_calls": [
+    "async_create",
+    "async_update",
+    "async_delete",
+    "async_remove"
+  ],
+  "registry_receivers": "^(reg|ereg|dreg|lreg|areas|cats|(er|lr|dr|ar|cr|label_registry|entity_registry|device_registry|area_registry|category_registry)\\.async_get\\(.*\\))$",
+  "ws_writes": "^lovelace/config/(save|delete)$"
+}

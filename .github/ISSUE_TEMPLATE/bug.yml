@@ -1,0 +1,36 @@
+name: Bug report
+description: Something the agent does wrong
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Agent version
+      description: Settings → Devices & services → Hauflo, or the HACS card.
+    validations:
+      required: true
+  - type: input
+    id: ha
+    attributes:
+      label: Home Assistant version and install type
+      placeholder: 2026.11.2, Home Assistant OS on Raspberry Pi 4
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log lines and diagnostics
+      description: Lines mentioning `hauflo` from Settings → System → Logs, and the redacted diagnostics file if you can attach it.
+      render: text
+  - type: dropdown
+    id: knx
+    attributes:
+      label: KNX gateway in use
+      options: [IP interface / router, IP secure, none (other devices only), not sure]

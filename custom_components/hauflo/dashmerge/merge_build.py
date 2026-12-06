@@ -1,51 +1,80 @@
 """Rebuilds the merged tree in the new layout."""
+
 from __future__ import annotations
+
 from collections import Counter
 import copy
 import re
 from typing import TYPE_CHECKING, Any
+
+from ..place_key import view_key
 from .const import ID, ROOT
+from .host import MergeHost
 from .tree import child_level_of, cloud, hid, holds, kids_key, kids_of, own_of, title_of, user, user_keyed
 from .twins import same_name
+
 if TYPE_CHECKING:
     from .tree import Index
 
-class MergeBuildMixin:
+
+class MergeBuildMixin(MergeHost):
     """Builds the merged tree."""
 
     def _dissolve(self) -> None:
         for h, lvl in self.B.level.items():
             if lvl < 2 or h in self.C.node or h not in self.N.node or (not holds(self.B.node[h], lvl)):
                 continue
-            where = Counter((self.C.parent[x] for x, p in self.B.parent.items() if p == h and x in self.C.node and (self.C.parent[x] in self.N.node) and (self.C.parent[x] != h)))
+            where = Counter(
+                (
+                    self.C.parent[x]
+                    for x, p in self.B.parent.items()
+                    if p == h and x in self.C.node and (self.C.parent[x] in self.N.node) and (self.C.parent[x] != h)
+                )
+            )
             if not where:
                 continue
             back = self.restore_all or h in self.restore
-            kids = [self._fresh(i) for x in kids_of(self.N.node[h], lvl) if isinstance(x, dict) and (i := hid(x)) and (back or i not in self.B.node) and (i not in self.C.node)]
+            kids = [
+                self._fresh(i)
+                for x in kids_of(self.N.node[h], lvl)
+                if isinstance(x, dict) and (i := hid(x)) and (back or i not in self.B.node) and (i not in self.C.node)
+            ]
             self.dissolved.add(h)
             self.adopt.setdefault(where.most_common(1)[0][0], []).extend(kids)
-            self.restored.extend((k[ID] for k in kids if back and k[ID] in self.B.node))
+            self.restored.extend(k[ID] for k in kids if back and k[ID] in self.B.node)
 
     def _home(self, c: dict[str, Any]) -> str | None:
         h = hid(c)
-        top = [x for x in kids_of(self.new, 0) if isinstance(x, dict) and (i := hid(x)) and (i in self.N.node) and (not (i in self.B.node and i not in self.C.node))]
+        top = [
+            x
+            for x in kids_of(self.new, 0)
+            if isinstance(x, dict)
+            and (i := hid(x))
+            and (i in self.N.node)
+            and (not (i in self.B.node and i not in self.C.node))
+        ]
         if not top or h is None:
             return None
-        hit = [x for x in top if re.fullmatch(re.escape(h) + '~\\d+', hid(x) or '')]
-        path = c.get('path') if isinstance(c.get('path'), str) and c.get('path') else None
+        hit = [x for x in top if re.fullmatch(re.escape(h) + "~\\d+", hid(x) or "")]
+        if not hit and (key := view_key(c)):
+            hit = [x for x in top if view_key(x) == key]
+        path = c.get("path") if isinstance(c.get("path"), str) and c.get("path") else None
         if not hit and path:
-            hit = [x for x in top if x.get('path') == path]
+            hit = [x for x in top if x.get("path") == path]
         if not hit and (name := same_name(title_of(c, 1))):
-            hit = [x for x in top if same_name(title_of(x, 1)) == name and bool(x.get('subview')) == bool(c.get('subview'))]
+            hit = [
+                x for x in top if same_name(title_of(x, 1)) == name and bool(x.get("subview")) == bool(c.get("subview"))
+            ]
             if len(hit) > 1 and path:
 
                 def tail(x: dict[str, Any]) -> int:
-                    a, b = (path[::-1], str(x.get('path') or '')[::-1])
+                    a, b = (path[::-1], str(x.get("path") or "")[::-1])
                     n = 0
                     while n < min(len(a), len(b)) and a[n] == b[n]:
                         n += 1
                     return n
-                best = max((tail(x) for x in hit))
+
+                best = max(tail(x) for x in hit)
                 hit = [x for x in hit if tail(x) == best]
         return hid(hit[0]) if len(hit) == 1 else None
 
@@ -65,8 +94,8 @@ class MergeBuildMixin:
             self.adopt.setdefault(t, []).extend(self._fit(items, cl, c))
 
     def _build_root(self) -> dict[str, Any]:
-        own = {k: v for k, v in self.new.items() if k != 'views'}
-        return {**copy.deepcopy(own), 'views': self._children(ROOT, 0, self.new, self.current)}
+        own = {k: v for k, v in self.new.items() if k != "views"}
+        return {**copy.deepcopy(own), "views": self._children(ROOT, 0, self.new, self.current)}
 
     def _build(self, h: str) -> dict[str, Any]:
         n, lvl = (self.N.node[h], self.N.level[h])
@@ -76,7 +105,14 @@ class MergeBuildMixin:
             merged, clash = self._merge_own(h)
             if clash:
                 taken = self.take_all or h in self.take
-                self.conflicts.append(self._label(self.B, h, kept='hauflo' if taken else 'yours', updated=own != cloud(own_of(self.B.node[h], lvl), lvl)))
+                self.conflicts.append(
+                    self._label(
+                        self.B,
+                        h,
+                        kept="hauflo" if taken else "yours",
+                        updated=own != cloud(own_of(self.B.node[h], lvl), lvl),
+                    )
+                )
                 if not taken:
                     own = cloud(cur_own, lvl)
                 else:
@@ -134,6 +170,7 @@ class MergeBuildMixin:
                 if x is not None and idx.parent.get(x) == h and (x not in got):
                     got[x] = i
             return got
+
         cur, was = (pos(c_node, self.C, True), pos(b_node, self.B, False))
         ids = [x.get(ID) for x in out if isinstance(x, dict)]
         common = [x for x in ids if x in cur and x in was]
@@ -151,6 +188,11 @@ class MergeBuildMixin:
             out = {k: copy.deepcopy(v) for k, v in node.items() if k != key}
             if key is not None:
                 cl = child_level_of(level, key)
-                out[key] = [strip(x, cl) for x in kids_of(node, level) if isinstance(x, dict) and (not self._in_current(hid(x) or ''))]
+                out[key] = [
+                    strip(x, cl)
+                    for x in kids_of(node, level)
+                    if isinstance(x, dict) and (not self._in_current(hid(x) or ""))
+                ]
             return out
+
         return strip(self.N.node[h], self.N.level[h])

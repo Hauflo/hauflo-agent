@@ -1,5 +1,5 @@
-# Home Assistant integration quality scale — where the Hauflo agent stands (HA core review 29.10, rechecked against the
-# code by audit 0.40, 17.11: every rule, marked honestly; «todo» where it isn't there yet).
+# Home Assistant integration quality scale — where the Hauflo agent stands, rule by rule, checked against the code before
+# each release; «todo» where it isn't there yet.
 rules:
   # Bronze
   action-setup:
@@ -63,10 +63,13 @@ rules:
     status: done
     comment: README «Install» — the pairing code, the optional server, the takeover checkbox, the KNX addresses.
   entity-unavailable:
-    status: exempt
+    status: done
     comment: >-
-      «Link» is the link's own state (on / off, never unavailable). Rule and daylight entities are computed by the
-      agent from HA state; a missing source gives the rule's safe state (see rules.py), not an error.
+      Site status and Site problem are unavailable while the agent has nothing to judge by (not computed yet, or
+      every signal fine only by states the KNX bus hasn't confirmed since a restart); Daylight is unavailable without
+      a lux sensor and the sun; a rule's value sensor is unavailable once its source is lost. «Connection» is the
+      link's own state (on / off, never unavailable). Panel and Current season stay unknown until there is a first
+      word (no source to lose).
   integration-owner: done
   log-when-unavailable:
     status: done
@@ -78,11 +81,12 @@ rules:
     comment: PARALLEL_UPDATES = 0 on every platform (push entities).
   reauthentication-flow: done
   test-coverage:
-    status: todo
+    status: done
     comment: >-
-      Measured in CI per module (pytest-cov, no gate yet) — 85 % of lines overall, config flow 98 %; below 95 % —
-      the tunnel (__init__ 69 %), the notify engine (77 %), voice (44 %).
+      96 % of lines overall (pytest-cov, 2720 tests, November 2026); the lowest module alarm_form/scripts.py 68 %,
+      everything else above 80 %. Measured in the private repository before each release.
   # Gold
+
   devices:
     status: done
     comment: One service device «Hauflo» carries all the agent's entities.
@@ -97,10 +101,8 @@ rules:
     status: done
     comment: README «How data updates».
   docs-examples:
-    status: todo
-    comment: >-
-      No examples section yet (audit 0.40: the README had none); the entities table names what the client's own
-      automations can use (Site status, Site problem, rules), the actions table their calls.
+    status: done
+    comment: README «Examples» — five automations and a card on the agent's entities and actions.
   docs-known-limitations:
     status: done
     comment: README «Known limitations».
@@ -114,10 +116,8 @@ rules:
     status: done
     comment: README questions under «Security in plain words» (code wrong or expired, silent actuator, old HA, the panel after an update).
   docs-use-cases:
-    status: todo
-    comment: >-
-      No use-case section yet (audit 0.40: the «For the family» / «For you, the integrator» sections named here don't
-      exist); the intro and the FAQ say what it is for.
+    status: done
+    comment: README «What it is for» — a family, an integrator, a Home Assistant user with KNX.
   dynamic-devices:
     status: exempt
     comment: One service device.
@@ -128,7 +128,13 @@ rules:
     comment: >-
       No noisy or rarely used entities — «Link» is the agent's one health signal; rule entities exist only for the
       rules the integrator created (the retired comfort floor's entities are removed by retired.py).
-  entity-translations: done
+  entity-translations:
+    status: done
+    comment: >-
+      Every entity has a translation_key and its name in strings.json, en and ru. The agent's own entities take that
+      translated name in the project's language rather than HA's interface language (site_lang.py: a Russian house on
+      an English Home Assistant reads «Связь»); entity ids stay fixed in English, states keep HA's translations, a
+      name a person gave wins.
   exception-translations:
     status: done
     comment: >-
@@ -160,4 +166,4 @@ rules:
     comment: Home Assistant's own client session (async_get_clientsession).
   strict-typing:
     status: todo
-    comment: Typed, but not checked with mypy --strict yet.
+    comment: mypy runs as a ratchet (scripts/check-agent-types.sh, baseline only goes down); not yet at zero errors or --strict.

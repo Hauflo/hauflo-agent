@@ -1,0 +1,110 @@
+Hauflo agent for Home Assistant
+Copyright 2026 Hauflo
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The name and logo "Hauflo" are trademarks of the project; the Apache License grants no right to use them (section 6),
+beyond describing where the software comes from.
+
+Third-party material bundled in this distribution, NOT covered by the Apache License:
+
+1. The Onest typeface (custom_components/hauflo/www/fonts), Copyright 2021 The Onest Project Authors
+   (https://github.com/googlefonts/onest), licensed under the SIL Open Font License 1.1
+   (custom_components/hauflo/www/fonts/OFL.txt).
+
+2. The room pictures (87 files, custom_components/hauflo/www/rooms/*.webp), converted to WebP (800x600) from
+   photographs published on Unsplash (https://unsplash.com). They are licensed under the Unsplash License
+   (https://unsplash.com/license): free to use, including commercially, with no permission or attribution required,
+   but NOT under the Apache License. The Unsplash License does not allow selling the photos unchanged, or compiling
+   them into a competing photo service. Each photo remains the work of its photographer. The photo of each file is
+   listed in custom_components/hauflo/www/rooms/SOURCES.md; the same list:
+
+  boiler-1.webp  (images.unsplash.com/photo-1650551182991-b07558247564)
+  boiler-2.webp  (images.unsplash.com/photo-1773517459133-be9768f6cac9)
+  boiler-3.webp  (images.unsplash.com/photo-1607472586893-edb57bdc0e39)
+  water-1.webp  (images.unsplash.com/photo-1564605504543-1833fef7c1c9)
+  water-2.webp  (images.unsplash.com/photo-1618840626133-54463084a141)
+  water-3.webp  (images.unsplash.com/photo-1538474705339-e87de81450e8)
+  electrical-1.webp  (images.unsplash.com/photo-1585650719567-bc182ab616b7)
+  electrical-2.webp  (images.unsplash.com/photo-1722152249188-12b449bc0232)
+  electrical-3.webp  (images.unsplash.com/photo-1783419752280-46a2073ef7dc)
+  server-1.webp  (images.unsplash.com/photo-1548544027-1a96c4c24c7a)
+  server-2.webp  (images.unsplash.com/photo-1682559736721-c2e77ff4c650)
+  server-3.webp  (images.unsplash.com/photo-1785682117394-4c8d27afc12a)
+  laundry-1.webp  (images.unsplash.com/photo-1626806819282-2c1dc01a5e0c)
+  laundry-2.webp  (images.unsplash.com/photo-1626806787461-102c1bfaaea1)
+  laundry-3.webp  (images.unsplash.com/photo-1646592474094-342fbc28736c)
+  storage-1.webp  (images.unsplash.com/photo-1772475385509-bedbdd7b8cbd)
+  storage-2.webp  (images.unsplash.com/photo-1783125126717-b3f6942c2014)
+  storage-3.webp  (images.unsplash.com/photo-1774578341766-081a4996a067)
+  garage-1.webp  (images.unsplash.com/photo-1617286114183-3de6d981bcd7)
+  garage-2.webp  (images.unsplash.com/photo-1670800870981-0b0513676469)
+  garage-3.webp  (images.unsplash.com/photo-1740479229129-cb480231396f)
+  pump-1.webp  (images.unsplash.com/photo-1543674892-7d64d45df18b)
+  pump-2.webp  (images.unsplash.com/photo-1627752711469-d98b8acfc05c)
+  pump-3.webp  (images.unsplash.com/photo-1730824332118-80349f90300e)
+  ventilation-1.webp  (images.unsplash.com/photo-1708005383082-3a0e5e79a347)
+  ventilation-2.webp  (images.unsplash.com/photo-1574334292321-4844f63aefef)
+  ventilation-3.webp  (images.unsplash.com/photo-1590620284812-3216c0ea0a75)
+  pool-1.webp  (images.unsplash.com/photo-1693463735697-73df1f35930d)
+  pool-2.webp  (images.unsplash.com/photo-1670843837803-8122fdb3d4c4)
+  pool-3.webp  (images.unsplash.com/photo-1698031610511-c7a35d121b17)
+  living-1.webp  (images.unsplash.com/photo-1649083048269-8bfb755e7b87)
+  living-2.webp  (images.unsplash.com/photo-1705321963943-de94bb3f0dd3)
+  living-3.webp  (images.unsplash.com/photo-1704040686510-b747ff423ebb)
+  bedroom-1.webp  (images.unsplash.com/photo-1598928636135-d146006ff4be)
+  bedroom-2.webp  (images.unsplash.com/photo-1616486029423-aaa4789e8c9a)
+  bedroom-3.webp  (images.unsplash.com/photo-1618221118493-9cfa1a1c00da)
+  kids-1.webp  (images.unsplash.com/photo-1763478958800-3a2a6321f645)
+  kids-2.webp  (images.unsplash.com/photo-1769690398773-7bd5122ab719)
+  kids-3.webp  (images.unsplash.com/photo-1613685301918-59b1039422cc)
+  kitchen-1.webp  (images.unsplash.com/photo-1628745277862-bc0b2d68c50c)
+  kitchen-2.webp  (images.unsplash.com/photo-1668026694348-b73c5eb5e299)
+  kitchen-3.webp  (images.unsplash.com/photo-1643034738686-d69e7bc047e1)
+  dining-1.webp  (images.unsplash.com/photo-1752004028694-72610be3604e)
+  dining-2.webp  (images.unsplash.com/photo-1773754624815-17c169b8bb6b)
+  dining-3.webp  (images.unsplash.com/photo-1635108197695-05184e426907)
+  bathroom-1.webp  (images.unsplash.com/photo-1638799869566-b17fa794c4de)
+  bathroom-2.webp  (images.unsplash.com/photo-1733426107854-ee00a25d72a7)
+  bathroom-3.webp  (images.unsplash.com/photo-1776525433347-13ffc965601a)
+  toilet-1.webp  (images.unsplash.com/photo-1774578341978-053d8148a5d5)
+  toilet-2.webp  (images.unsplash.com/photo-1656646523886-2a2e2fc438d1)
+  toilet-3.webp  (images.unsplash.com/photo-1613648928087-b53b5bffacdd)
+  hallway-1.webp  (images.unsplash.com/photo-1635108197786-d8db890c2f1a)
+  hallway-2.webp  (images.unsplash.com/photo-1628744876657-abd5086695dc)
+  hallway-3.webp  (images.unsplash.com/photo-1617104424032-b9bd6972d0e4)
+  corridor-1.webp  (images.unsplash.com/photo-1790926154776-faa3ff0d6b2a)
+  corridor-2.webp  (images.unsplash.com/photo-1780342595346-43efde008930)
+  corridor-3.webp  (images.unsplash.com/photo-1770677350521-d5fdcbd74367)
+  office-1.webp  (images.unsplash.com/photo-1600494603989-9650cf6ddd3d)
+  office-2.webp  (images.unsplash.com/photo-1595846519845-68e298c2edd8)
+  office-3.webp  (images.unsplash.com/photo-1613685303404-19f881533316)
+  closet-1.webp  (images.unsplash.com/photo-1631067128698-2f4f8ce87e28)
+  closet-2.webp  (images.unsplash.com/photo-1672137233327-37b0c1049e77)
+  closet-3.webp  (images.unsplash.com/photo-1649361811423-a55616f7ab11)
+  terrace-1.webp  (images.unsplash.com/photo-1623625434531-d130448273c1)
+  terrace-2.webp  (images.unsplash.com/photo-1792782418351-77a679ef408b)
+  terrace-3.webp  (images.unsplash.com/photo-1560448205-d82bf18b9bcf)
+  stairs-1.webp  (images.unsplash.com/photo-1724861661161-e341051aee60)
+  stairs-2.webp  (images.unsplash.com/photo-1772567732901-c95316803581)
+  stairs-3.webp  (images.unsplash.com/photo-1786455588510-99b00ca793bf)
+  gym-1.webp  (images.unsplash.com/photo-1786204413545-cc7f6d87a112)
+  gym-2.webp  (images.unsplash.com/photo-1630703178182-f69a2d617ddb)
+  gym-3.webp  (images.unsplash.com/photo-1627257058769-0a99529e4312)
+  sauna-1.webp  (images.unsplash.com/photo-1583416750470-965b2707b355)
+  sauna-2.webp  (images.unsplash.com/photo-1757940113920-69e3686438d3)
+  sauna-3.webp  (images.unsplash.com/photo-1757940661240-f2e8d2ff93bf)
+  cinema-1.webp  (images.unsplash.com/photo-1743685889437-210ad44b6c5f)
+  cinema-2.webp  (images.unsplash.com/photo-1710131459450-7c384b8be18f)
+  cinema-3.webp  (images.unsplash.com/photo-1724061409979-420a38c25bcc)
+  guest-1.webp  (images.unsplash.com/photo-1770414173168-f6c666501225)
+  guest-2.webp  (images.unsplash.com/photo-1621215052063-6ed29c948b31)
+  guest-3.webp  (images.unsplash.com/photo-1765464184843-105e144bd54b)
+  garden-1.webp  (images.unsplash.com/photo-1719324924230-63781a3f18b9)
+  garden-2.webp  (images.unsplash.com/photo-1723742189094-55ba00f35e30)
+  garden-3.webp  (images.unsplash.com/photo-1782589326308-d38162051bdf)
+  generic-1.webp  (images.unsplash.com/photo-1593696140826-c58b021acf8b)
+  generic-2.webp  (images.unsplash.com/photo-1649083048337-4aeb6dda80bb)
+  generic-3.webp  (images.unsplash.com/photo-1503174971373-b1f69850bded)
+
+Everything else in this repository is original work released under the Apache License 2.0.

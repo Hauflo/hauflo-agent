@@ -1,121 +1,125 @@
+"""What Hauflo made in this Home Assistant, shown in HA itself so an engineer there can tell it from other entities."""
+
 from __future__ import annotations
+
 from collections.abc import Callable
 import functools
 import logging
 import re
 from typing import Any
+
 from homeassistant.components.http import KEY_HASS, HomeAssistantView
 from homeassistant.core import Event, HomeAssistant, callback
-from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er, label_registry as lr, translation
+from homeassistant.helpers import (
+    area_registry as ar,
+    device_registry as dr,
+    entity_registry as er,
+    label_registry as lr,
+)
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
-from .const import ACK_PREFIX, ALARM_PREFIX, CHATTER_PREFIX, DOMAIN, MONITOR_LABEL, MONITOR_LABEL_EN, MONITOR_LABELS, OPEN_PREFIX, PUSH_SCRIPT, RUN_PREFIX
+
+from . import own_change
+from .const import DOMAIN, MONITOR_LABEL
+from .ha_ident import ENTITY_ID
+from .langs import SITE_LANGS
+from .ownership_kinds import kind_of, kinds_cfg, label_kinds, service_entity
+from .ownership_labels import LABEL, LABEL_COLOR, LABEL_ICON, LABEL_TEXT, MONITOR_TEXT, SIGNAL, LabelSync
 from .storage import HaufloStore
 from .tuning import tuning
+
+__all__ = [
+    "LABEL",
+    "LABEL_COLOR",
+    "LABEL_ICON",
+    "LABEL_TEXT",
+    "LANGS",
+    "MAX_LIST",
+    "MONITOR_LABEL",
+    "MONITOR_TEXT",
+    "SIGNAL",
+    "STORE_KEY",
+    "ZONES_KEY",
+    "Ownership",
+    "OwnershipSyncView",
+    "OwnershipView",
+    "clean_plan",
+    "entity_area",
+    "entity_room",
+    "entry_area",
+    "kind_of",
+    "kinds_cfg",
+    "label_kinds",
+    "room_area",
+    "room_name",
+    "service_entity",
+    "sync_delay",
+    "zones_max",
+]
 _LOGGER = logging.getLogger(__name__)
-LABEL = 'Hauflo'
-LABEL_ICON = 'mdi:home-import-outline'
-LABEL_COLOR = 'indigo'
-LABEL_TEXT = {'ru': 'Создано Hauflo. Метку ставит и снимает агент Hauflo — вручную её не ставьте.', 'en': "Made by Hauflo. The Hauflo agent puts this label on and takes it off — don't set it by hand."}
-MONITOR_TEXT = {'ru': 'Hauflo следит за этим устройством и присылает аварии. Ставьте на устройства не из Hauflo (котёл, вентиляция, Zigbee) — своё Hauflo видит и без метки.', 'en': "Hauflo watches this device and sends alarms. Put it on devices Hauflo didn't make (a boiler, ventilation, Zigbee) — Hauflo's own are watched without it."}
-_OLD_MONITOR_TEXT = {'Hauflo: следить и присылать аварии в Telegram', 'Hauflo: watch it and send alarms to Telegram'}
-STORE_KEY = 'hauflo.ownership'
-SIGNAL = f'{DOMAIN}_ownership'
-_t = functools.cache(lambda: tuning()['ownership'])
-sync_delay = functools.cache(lambda: _t()['sync_delay_s'])
+STORE_KEY = "hauflo.ownership"
+_t = functools.cache(lambda: tuning()["ownership"])
+sync_delay = functools.cache(lambda: _t()["sync_delay_s"])
 MAX_LIST = 50
-_ENTITY = re.compile('[a-z_]+\\.[a-z0-9_]{1,200}')
-_AREA = re.compile('[a-z0-9_]{1,200}')
-zones_max = functools.cache(lambda: _t()['zones_max'])
-ZONES_KEY = f'{DOMAIN}_zone_rooms'
+_ENTITY = ENTITY_ID
+_AREA = re.compile("[a-z0-9_]{1,200}")
+zones_max = functools.cache(lambda: _t()["zones_max"])
+ZONES_KEY = f"{DOMAIN}_zone_rooms"
+
 
 def room_area(hass: HomeAssistant, area_id: str | None) -> str | None:
+    """The room an area belongs to: a zone area maps to its room's area, any other area to itself."""
     if not area_id:
         return area_id
     return (hass.data.get(ZONES_KEY) or {}).get(area_id, area_id)
 
-def entity_area(hass: HomeAssistant, entity_id: str) -> str | None:
-    """The HA area of an entity as HA has it: its own, else its device's."""
-    entry = er.async_get(hass).async_get(entity_id)
-    if entry is None:
-        return None
+
+def entry_area(hass: HomeAssistant, entry: er.RegistryEntry) -> str | None:
+    """The HA area of a registry entry: its own, else its device's."""
     if entry.area_id:
         return entry.area_id
     device = dr.async_get(hass).async_get(entry.device_id) if entry.device_id else None
     return device.area_id if device else None
 
+
+def entity_area(hass: HomeAssistant, entity_id: str) -> str | None:
+    """The HA area of an entity as HA has it: its own, else its device's."""
+    entry = er.async_get(hass).async_get(entity_id)
+    return None if entry is None else entry_area(hass, entry)
+
+
 def entity_room(hass: HomeAssistant, entity_id: str) -> str | None:
     """The room an entity is in — its area, a zone area taken as its room."""
     return room_area(hass, entity_area(hass, entity_id))
+
 
 def room_name(hass: HomeAssistant, entity_id: str) -> str | None:
     """The name of the room an entity is in, as HA's area registry has it (never the area id's slug)."""
     area_id = entity_room(hass, entity_id)
     area = ar.async_get(hass).async_get_area(area_id) if area_id else None
     return area.name if area else None
-_AUTOMATION_PREFIX = 'hauflo_auto_'
-_l = functools.cache(lambda: tuning()['labels'])
-kinds_cfg = functools.cache(lambda: _l()['kinds'])
-_client_kinds = functools.cache(lambda: set(_l()['client_kinds']))
-_service_kinds = functools.cache(lambda: set(_l()['service_kinds']))
-LANGS = ('ru', 'en')
 
-def label_kinds(kind: str | None, entry: er.RegistryEntry, protected: bool) -> set[str]:
-    """The kind labels an entity of Hauflo's carries (tuning.json labels): none for anything not Hauflo's."""
-    if kind is None:
-        return set()
-    out = {'protected'} if protected else set()
-    if kind in _service_kinds() or (kind in _client_kinds() and (entry.entity_category is not None or entry.hidden_by is er.RegistryEntryHider.INTEGRATION)):
-        out.add('service')
-    elif kind in _client_kinds():
-        out.add('client')
-    return out
 
-def service_entity(hass: HomeAssistant, entity_id: str) -> bool:
-    """«Служебное» of Hauflo's (the label's rule, label_kinds): the agent's own switches / sensors (a rule's on / off, «Зима / Лето автоматически»), the alarms' helpers, a hidden or config / diagnostic entity — never something a rule, a schedule or a picker changes (HA's own area targets skip the hidden and categorised ones too)."""
-    entry = er.async_get(hass).async_get(entity_id)
-    if entry is None:
-        return False
-    kind = kind_of(entry, {entry.unique_id}, {entry.config_entry_id} if entry.config_entry_id else set())
-    return 'service' in label_kinds(kind, entry, False)
+LANGS = SITE_LANGS
 
-def kind_of(entry: er.RegistryEntry, owned: set[str], owned_entries: set[str]) -> str | None:
-    """Hauflo's own (and which kind) — the same rule the tunnel uses for what Hauflo may change."""
-    if entry.platform == 'knx':
-        return 'knx' if entry.unique_id in owned else None
-    if entry.platform in ('group', 'template') and entry.entity_id.startswith(f'binary_sensor.{ALARM_PREFIX}'):
-        return 'alarm'
-    if entry.platform == 'script' and (entry.unique_id == PUSH_SCRIPT or str(entry.unique_id).startswith(RUN_PREFIX)):
-        return 'alarm'
-    if entry.platform == 'group':
-        return 'group' if entry.config_entry_id in owned_entries else None
-    if entry.platform == 'homeassistant' and entry.domain == 'scene':
-        return 'scene' if str(entry.unique_id).startswith('hauflo_') else None
-    if entry.platform == 'automation':
-        if str(entry.unique_id).startswith(ALARM_PREFIX):
-            return 'alarm'
-        return 'automation' if str(entry.unique_id).startswith(_AUTOMATION_PREFIX) else None
-    if entry.platform == 'input_boolean' and str(entry.unique_id).startswith((ACK_PREFIX, OPEN_PREFIX)):
-        return 'alarm'
-    if entry.platform == 'input_text' and str(entry.unique_id).startswith(CHATTER_PREFIX):
-        return 'alarm'
-    if entry.platform == DOMAIN:
-        return 'agent'
-    return None
 
-def _ru(hass: HomeAssistant) -> bool:
-    return str(hass.config.language or '').startswith('ru')
-
-class Ownership:
+class Ownership(LabelSync):
     """One per config entry: the label kept in sync, the sensor's facts, the last plan Hauflo told."""
 
-    def __init__(self, hass: HomeAssistant, owned: Callable[[], set[str]], owned_entries: Callable[[], set[str]], locked: Callable[[], bool], protected: Callable[[], set[str]] | None=None) -> None:
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        owned: Callable[[], set[str]],
+        owned_entries: Callable[[], set[str]],
+        locked: Callable[[], bool],
+        protected: Callable[[], set[str]] | None = None,
+    ) -> None:
         self.hass = hass
         self._protected = protected or set
         self.kind_ids: dict[str, str] = {}
         self.kind_names: dict[str, dict[str, str]] = {}
-        self.kind_texts: dict[str, str] = {}
+        self.kind_texts: dict[str, dict[str, str]] = {}
         self._owned = owned
         self._owned_entries = owned_entries
         self._locked = locked
@@ -130,25 +134,34 @@ class Ownership:
 
     async def async_start(self) -> None:
         data = await self.store.async_load()
-        if isinstance(data, dict) and isinstance(data.get('plan'), dict):
-            self.plan = data['plan']
+        if isinstance(data, dict) and isinstance(data.get("plan"), dict):
+            self.plan = data["plan"]
         self._publish_zones()
-        if isinstance(data, dict) and isinstance(data.get('labels'), dict):
-            self.kind_ids = {k: v for k, v in data['labels'].items() if k in kinds_cfg() and isinstance(v, str)}
+        if isinstance(data, dict) and isinstance(data.get("labels"), dict):
+            self.kind_ids = {k: v for k, v in data["labels"].items() if k in kinds_cfg() and isinstance(v, str)}
         await self._load_kind_names()
-        if isinstance(data, dict) and isinstance(data.get('names'), dict):
-            self.names = {k: v for k, v in data['names'].items() if isinstance(k, str) and isinstance(v, str)}
+        if isinstance(data, dict) and isinstance(data.get("names"), dict):
+            self.names = {k: v for k, v in data["names"].items() if isinstance(k, str) and isinstance(v, str)}
         else:
             owned, entries = (self._owned(), self._owned_entries())
-            self.names = {e.entity_id: e.name for e in er.async_get(self.hass).entities.values() if e.name and kind_of(e, owned, entries) == 'group'}
+            self.names = {
+                e.entity_id: e.name
+                for e in er.async_get(self.hass).entities.values()
+                if e.name and kind_of(e, owned, entries) == "group"
+            }
             self._save()
         self.loaded = True
-        self._unsub.append(self.hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, self._registry_changed))
+        self._unsub.append(
+            own_change.listen(self.hass, er.EVENT_ENTITY_REGISTRY_UPDATED, self._registry_changed, skip=("ownership",))
+        )
+        self._unsub.append(
+            own_change.listen(self.hass, lr.EVENT_LABEL_REGISTRY_UPDATED, self._registry_changed, skip=("ownership",))
+        )
         self.async_sync()
 
     @callback
     def _publish_zones(self) -> None:
-        zones = (self.plan or {}).get('zones')
+        zones = (self.plan or {}).get("zones")
         self.hass.data[ZONES_KEY] = dict(zones) if isinstance(zones, dict) else {}
 
     @callback
@@ -162,20 +175,7 @@ class Ownership:
             self._timer = None
 
     def _data(self) -> dict[str, Any]:
-        return {'plan': self.plan, 'names': self.names, 'labels': self.kind_ids}
-
-    async def _load_kind_names(self) -> None:
-        for lang in LANGS:
-            try:
-                tr = await translation.async_get_translations(self.hass, lang, 'selector', [DOMAIN])
-            except Exception as err:
-                _LOGGER.warning('Hauflo: label names (%s) not read: %s', lang, err, exc_info=True)
-                continue
-            names = {k: tr.get(f'component.{DOMAIN}.selector.hauflo_label.options.{k}') for k in kinds_cfg()}
-            self.kind_names[lang] = {k: v for k, v in names.items() if v}
-            if lang == ('ru' if _ru(self.hass) else 'en'):
-                texts = {k: tr.get(f'component.{DOMAIN}.selector.hauflo_label_text.options.{k}') for k in kinds_cfg()}
-                self.kind_texts = {k: v for k, v in texts.items() if v}
+        return {"plan": self.plan, "names": self.names, "labels": self.kind_ids}
 
     @callback
     def _save(self) -> None:
@@ -188,7 +188,7 @@ class Ownership:
             await self.store.async_save(self._data())
 
     @callback
-    def remember_name(self, entity_id: Any, name: Any=None, old_entity_id: Any=None, named: bool=True) -> None:
+    def remember_name(self, entity_id: Any, name: Any = None, old_entity_id: Any = None, named: bool = True) -> None:
         """Hauflo changed an entity's registry entry through the tunnel (config/entity_registry/update): the name it set (named) is Hauflo's, a cleared one is forgotten; a new entity_id takes the remembered name along."""
         if not isinstance(entity_id, str):
             return
@@ -205,11 +205,11 @@ class Ownership:
             async_dispatcher_send(self.hass, SIGNAL)
 
     @callback
-    def _registry_changed(self, _event: Event) -> None:
+    def _registry_changed(self, _event: Event[er.EventEntityRegistryUpdatedData]) -> None:
         self.schedule()
 
     @callback
-    def schedule(self, delay: float | None=None) -> None:
+    def schedule(self, delay: float | None = None) -> None:
         """A sync soon — once, after the last of a burst of changes (sync_delay by default)."""
         delay = sync_delay() if delay is None else delay
         if self._timer:
@@ -221,94 +221,11 @@ class Ownership:
         self._timer = None
         self.async_sync()
 
-    @callback
-    def _ensure_label(self) -> str:
-        reg = lr.async_get(self.hass)
-        if self.label_id and reg.async_get_label(self.label_id) is not None:
-            return self.label_id
-        found = next((label for label in reg.async_list_labels() if label.name.casefold() == LABEL.casefold()), None)
-        if found is None:
-            found = reg.async_create(LABEL, icon=LABEL_ICON, color=LABEL_COLOR, description=LABEL_TEXT['ru' if _ru(self.hass) else 'en'])
-        self.label_id = found.label_id
-        return found.label_id
-
-    @callback
-    def _ensure_kind_labels(self) -> dict[str, str]:
-        reg = lr.async_get(self.hass)
-        lang = 'ru' if _ru(self.hass) else 'en'
-        out: dict[str, str] = {}
-        for kind, style in kinds_cfg().items():
-            known = self.kind_ids.get(kind)
-            if known and reg.async_get_label(known) is not None:
-                out[kind] = known
-                continue
-            names = {n.casefold() for n in (self.kind_names.get(lang2, {}).get(kind) for lang2 in LANGS) if n}
-            name = self.kind_names.get(lang, {}).get(kind)
-            if not names or not name:
-                continue
-            found = next((label for label in reg.async_list_labels() if label.name.casefold() in names), None)
-            if found is None:
-                found = reg.async_create(name, icon=style['icon'], color=style['color'], description=self.kind_texts.get(kind))
-            out[kind] = found.label_id
-        if out != self.kind_ids:
-            self.kind_ids = out
-            self._save()
-        return out
-
-    @callback
-    def _clarify_monitor_label(self) -> None:
-        reg = lr.async_get(self.hass)
-        for label in reg.async_list_labels():
-            if label.name.casefold() in MONITOR_LABELS and (label.description or '') in _OLD_MONITOR_TEXT:
-                ru = label.name == MONITOR_LABEL or (label.name != MONITOR_LABEL_EN and _ru(self.hass))
-                reg.async_update(label.label_id, description=MONITOR_TEXT['ru' if ru else 'en'])
-
-    @callback
-    def async_sync(self) -> tuple[int, int]:
-        """The «Hauflo» label on exactly Hauflo's entities, its kind labels on exactly the ones of their kind."""
-        if not self.loaded or self._locked():
-            return (0, 0)
-        try:
-            label_id = self._ensure_label()
-            self._clarify_monitor_label()
-        except Exception as err:
-            _LOGGER.warning('Hauflo: label not set up: %s', err)
-            return (0, 0)
-        try:
-            kinds = self._ensure_kind_labels()
-        except Exception as err:
-            _LOGGER.warning('Hauflo: kind labels not set up: %s', err)
-            kinds = {}
-        try:
-            protected = self._protected()
-        except Exception as err:
-            _LOGGER.warning('Hauflo: protected not known: %s', err, exc_info=True)
-            protected = None
-        ours = {label_id, *kinds.values()}
-        owned, entries = (self._owned(), self._owned_entries())
-        reg = er.async_get(self.hass)
-        added = removed = 0
-        for entry in list(reg.entities.values()):
-            kind = kind_of(entry, owned, entries)
-            want = {kinds[k] for k in label_kinds(kind, entry, entry.entity_id in (protected or ())) if k in kinds}
-            if kind is not None:
-                want.add(label_id)
-            if protected is None and 'protected' in kinds and (kinds['protected'] in entry.labels) and (kind is not None):
-                want.add(kinds['protected'])
-            has = set(entry.labels) & ours
-            if want == has:
-                continue
-            try:
-                reg.async_update_entity(entry.entity_id, labels=set(entry.labels) - ours | want)
-            except Exception as err:
-                _LOGGER.warning('Hauflo: label on %s not changed: %s', entry.entity_id, err)
-                continue
-            added += len(want - has)
-            removed += len(has - want)
-        if added or removed:
-            _LOGGER.debug('Hauflo: label «%s» put on %d, taken off %d', LABEL, added, removed)
-        async_dispatcher_send(self.hass, SIGNAL)
-        return (added, removed)
+    def _named_by_hauflo(self, entry: er.RegistryEntry, kind: str) -> bool:
+        if kind != "alarm" or not entry.config_entry_id:
+            return False
+        ce = self.hass.config_entries.async_get_entry(entry.config_entry_id)
+        return ce is not None and ce.title == entry.name
 
     @callback
     def facts(self) -> dict[str, Any]:
@@ -318,71 +235,131 @@ class Ownership:
         disabled: list[str] = []
         for entry in er.async_get(self.hass).entities.values():
             kind = kind_of(entry, owned, entries)
-            if kind is None or kind == 'agent':
+            if kind is None or kind == "agent":
                 continue
             by_kind[kind] = by_kind.get(kind, 0) + 1
-            if entry.name and entry.name != self.names.get(entry.entity_id):
+            if (
+                entry.name
+                and entry.name != self.names.get(entry.entity_id)
+                and (not self._named_by_hauflo(entry, kind))
+            ):
                 renamed.append(entry.entity_id)
             if entry.disabled_by is er.RegistryEntryDisabler.USER:
                 disabled.append(entry.entity_id)
         plan = self.plan or {}
-        kept = [e for e in plan.get('kept', []) if isinstance(e, str)]
-        return {'owned': sum(by_kind.values()), 'by_kind': by_kind, 'label': LABEL, 'hand_edited': sorted(set(renamed) | set(disabled) | set(kept))[:MAX_LIST], 'renamed': sorted(renamed)[:MAX_LIST], 'disabled': sorted(disabled)[:MAX_LIST], 'kept_by_plan': sorted(kept)[:MAX_LIST], 'next_deploy': {k: v for k, v in plan.items() if k not in ('kept', 'zones')} or None}
+        kept = [e for e in plan.get("kept", []) if isinstance(e, str)]
+        return {
+            "owned": sum(by_kind.values()),
+            "by_kind": by_kind,
+            "label": LABEL,
+            "hand_edited": sorted(set(renamed) | set(disabled) | set(kept))[:MAX_LIST],
+            "renamed": sorted(renamed)[:MAX_LIST],
+            "disabled": sorted(disabled)[:MAX_LIST],
+            "kept_by_plan": sorted(kept)[:MAX_LIST],
+            "next_deploy": {k: v for k, v in plan.items() if k not in ("kept", "zones", "lang")} or None,
+        }
 
     async def async_set_plan(self, raw: Any) -> dict[str, Any]:
+        was = self.lang()
         self.plan = clean_plan(raw)
+        if self.lang() != was and self.loaded:
+            self.async_sync()
         self._publish_zones()
         self._dirty = False
         await self.store.async_save(self._data())
         async_dispatcher_send(self.hass, SIGNAL)
         return self.plan
-_COUNTS = ('create', 'update', 'leftovers', 'leftover_rooms', 'kept_count')
+
+
+_COUNTS = ("create", "update", "leftovers", "leftover_rooms", "kept_count")
+
 
 def clean_plan(raw: Any) -> dict[str, Any]:
     """What Hauflo says the next deploy would do — numbers, a time, entity ids; anything else from the wire is dropped."""
     if not isinstance(raw, dict):
-        raise ValueError('not an object')
-    out: dict[str, Any] = {'at': dt_util.utcnow().isoformat()}
+        raise ValueError("not an object")
+    out: dict[str, Any] = {"at": dt_util.utcnow().isoformat()}
     for key in _COUNTS:
         v = raw.get(key)
         if isinstance(v, int) and (not isinstance(v, bool)) and (0 <= v <= 1000000):
             out[key] = v
-    if isinstance(raw.get('dashboard'), bool):
-        out['dashboard'] = raw['dashboard']
-    if isinstance(raw.get('project'), str):
-        out['project'] = raw['project'][:120]
-    kept = raw.get('kept')
-    out['kept'] = sorted({k for k in kept if isinstance(k, str) and _ENTITY.fullmatch(k)})[:MAX_LIST] if isinstance(kept, list) else []
-    zones = raw.get('zones')
+    if isinstance(raw.get("dashboard"), bool):
+        out["dashboard"] = raw["dashboard"]
+    if isinstance(raw.get("project"), str):
+        out["project"] = raw["project"][:120]
+    if raw.get("lang") in LANGS:
+        out["lang"] = raw["lang"]
+    kept = raw.get("kept")
+    out["kept"] = (
+        sorted({k for k in kept if isinstance(k, str) and _ENTITY.fullmatch(k)})[:MAX_LIST]
+        if isinstance(kept, list)
+        else []
+    )
+    zones = raw.get("zones")
     if isinstance(zones, dict):
-        ok = sorted(((k, v) for k, v in zones.items() if isinstance(k, str) and isinstance(v, str) and (k != v) and _AREA.fullmatch(k) and _AREA.fullmatch(v)))
+        ok = sorted(
+            (
+                (k, v)
+                for k, v in zones.items()
+                if isinstance(k, str) and isinstance(v, str) and (k != v) and _AREA.fullmatch(k) and _AREA.fullmatch(v)
+            )
+        )
         if ok:
-            out['zones'] = dict(ok[:zones_max()])
+            out["zones"] = dict(ok[: zones_max()])
     return out
+
 
 class OwnershipView(HomeAssistantView):
     """Hauflo tells what the next deploy would change (after each plan) — shown in HA, changes nothing."""
-    url = '/api/hauflo/ownership'
-    name = 'api:hauflo:ownership'
+
+    url = "/api/hauflo/ownership"
+    name = "api:hauflo:ownership"
     requires_auth = True
 
     def __init__(self, of: Callable[[HomeAssistant], Ownership | None]) -> None:
         self._of = of
 
     async def get(self, request):
-        if not request['hass_user'].is_admin:
-            return self.json_message('admin only', 403)
-        own = self._of(request.app[KEY_HASS])
-        return self.json(own.facts() if own else {})
-
-    async def post(self, request):
-        if not request['hass_user'].is_admin:
-            return self.json_message('admin only', 403)
+        if not request["hass_user"].is_admin:
+            return self.json_message("admin only", 403)
         own = self._of(request.app[KEY_HASS])
         if own is None:
-            return self.json_message('not ready', 503)
+            return self.json({})
+        try:
+            pending = own.labels_pending()
+        except Exception as err:
+            _LOGGER.warning("Hauflo: label count not known: %s", err)
+            return self.json(own.facts())
+        return self.json({**own.facts(), "labels_pending": pending, "labels_lost": own.labels_lost()})
+
+    async def post(self, request):
+        if not request["hass_user"].is_admin:
+            return self.json_message("admin only", 403)
+        own = self._of(request.app[KEY_HASS])
+        if own is None:
+            return self.json_message("not ready", 503)
         try:
             body = await request.json()
             return self.json(await own.async_set_plan(body))
         except ValueError:
-            return self.json_message('bad request', 400)
+            return self.json_message("bad request", 400)
+
+
+class OwnershipSyncView(HomeAssistantView):
+    """The run's end: Hauflo's labels put now (backend apply/agentLabels.ts), not ~20 s after the last registry change (the run's own writes keep moving that timer)."""
+
+    url = "/api/hauflo/ownership/sync"
+    name = "api:hauflo:ownership:sync"
+    requires_auth = True
+
+    def __init__(self, of: Callable[[HomeAssistant], Ownership | None]) -> None:
+        self._of = of
+
+    async def post(self, request):
+        if not request["hass_user"].is_admin:
+            return self.json_message("admin only", 403)
+        own = self._of(request.app[KEY_HASS])
+        if own is None:
+            return self.json_message("not ready", 503)
+        added, removed = own.async_sync()
+        return self.json({"put": added, "removed": removed, "labels_pending": own.labels_pending()})

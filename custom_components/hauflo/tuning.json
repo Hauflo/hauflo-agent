@@ -107,7 +107,25 @@
         "canceled",
         "rejected",
         "missed",
-        "idle"
+        "idle",
+        "registered",
+        "unregistered",
+        "registering",
+        "registration_failed",
+        "deregistered",
+        "outgoing",
+        "outgoing_call",
+        "dialing",
+        "dtmf",
+        "playback_done",
+        "recording_started",
+        "recording_stopped",
+        "assist_rejected",
+        "error",
+        "busy",
+        "declined",
+        "offline",
+        "online"
       ]
     },
     "rule_states_max": 8,
@@ -160,10 +178,8 @@
       "motion",
       "battery"
     ],
-    "heartbeat_words": "heartbeat|hearbeat|связь|связи|link|alive|online|пульс",
-    "fault_name_words": "ошибк|авари|неисправ|угроз|fault|error|failure|alarm|warning|threat|oshibk|avari|neispr|ugroz",
+    "heartbeat_words": "heartbeat|hearbeat|связь|связи|(?<!b)link|alive|online|пульс",
     "quiet_name_words": "motion|presence|occupan|движен|присутств|(?<![a-z])(door|window|gate|contact|reed)|(?<![а-я])(окн|окон|двер|створк|ворот|калитк|геркон)|(?<![a-z])(okn|okon|dver|stvork|vorot|kalitk|gerkon)",
-    "loud_name_words": "leak|flood|water|smoke|fire|(?<![a-z])gas|протеч|залив|вод[аы]|дым|пожар|(?<![а-я])газ|protech|zaliv|dym|(?<![a-z])co(?![a-z0-9])|угарн|ugarn",
     "outputs": {
       "siren": {
         "on_start": "turn_on",
@@ -376,12 +392,40 @@
           "on"
         ]
       },
-      "loudWords": "leak|flood|water|smoke|fire|(?<![a-z])gas|протеч|залив|вод[аы]|дым|пожар|(?<![а-я])газ|protech|zaliv|dym|(?<![a-z])co(?![a-z0-9])|угарн|ugarn",
+      "wordStart": "(?<![a-zа-яё0-9])",
+      "joined": "outdoors?|indoors?|underwater|floodlights?|smokehouses?|smokestacks?|doorbells?|heartbeats?|hearbeats?|gateways?|setpoints?|shutoffs?|switchboards?|switchboardrooms?|boilerrooms?|pumprooms?|multisensors?|overheat(?:ing|ed)?|windowsills?|motionless|rainwater|stormwater|snowmelt|windfang|keypads?|t(?:ü|ue)rklingel|t(?:ü|ue)rkis|t(?:ü|ue)r(?:ö|oe)ffner|zeitfenster|schaltfenster|fenster(?:bank|brett)|wassermeld(?:er|ers|ern|ung|ungen)|противопожарн(?:ый|ая|ое|ые|ого|ой|ую|ых|ым|ыми|ому)|электроустановк(?:а|и|е|у|ой|ою|ам|ами|ах)|подоконник(?:а|у|ом|е|и|ов|ам|ами|ах)?|консол(?:ь|и|ей|ью|ям|ями|ях)",
+      "loudWords": {
+        "water": "протеч|затоп|залив|утечк|leak|flood(?!light)|protech|zatop|zaliv|utechk",
+        "medium": "вод(?:а|ы|у|ой)?(?![а-яё])|vod(?:a|y|u|oj)?(?![a-z])|water(?![a-z])|moisture",
+        "plain": "гвс|хвс|горяч|холодн|нагрев|подогр|температ|уров|расход|давлен|почв|грунт|gvs|hvs|dhw|hot(?![a-z])|cold|heat|temp|level|flow|pressur|soil",
+        "measure": "температ|давлен|расход|импульс|temp|pressur|flow|pulse|impuls",
+        "events": "угарн|co(?![a-z0-9])|monoxide|ugarn",
+        "alarm": "тревог|сигнализац|alarm|trevog|signalizac",
+        "substance": "газ(?:а|у|ом|е)?(?![а-яё])|газов|газоанализ|дым|огон[ьё](?![а-яё])|огн(?:я|ю|ем|е)(?![а-яё])|пожар|противопожарн|метан|gas(?![a-z])|smoke(?!house|stack|r)|fire(?![a-z])|methan|metan|dym|pozhar|возгоран|rauch(?!abzug|gas)|feuer|brandmelder",
+        "equipment": "котл|кот[её]л(?!ьн)|плит|варочн|панел|шкаф|счетчик|счётчик|насос(?!н)|вентилятор|заслонк|люк|двер|горелк|колонк|труб|щит(?!ов)|электрощит(?!ов)|оборудован|вытяжк|дымовытяж|дымоудал|дымоход|подач|отоплен|нагреват|обогреват|гидрант|ёмкост|емкост|бак(?:а|у|ом|е|и|ов)?(?![а-яё])|резервуар|boiler(?!room)|stove|cooker|hob(?![a-z])|burner|panel|switchboard(?!room)|meter|pump(?!room)|fan(?![a-z])|damper|exhaust|extract|heater|heating|supply|pipe|hatch|door|vent(?![a-z])|cabinet|equipment|flue|chimney|hydrant|tank|reservoir",
+        "system": "систем|защит|контрол|system|protection|detection|control|sistem",
+        "accident": "авари|accident|failure|avari",
+        "shutoff": "кран|клапан|задвижк|вентил[ья](?![а-яё])|отсечк|valve|tap(?![a-z])|cock|shut(?!ter)",
+        "detector": "датчик|детектор|извещател|сенсор|мультисенсор|газоанализ|анализатор|sensor|detector|multisensor|analy[sz]er|probe|datchik|detektor|izveshchatel"
+      },
       "withLoudWords": {
         "house": "alarm",
         "severity": "important"
       },
-      "faultWords": "ошибк|авари|неисправ|угроз|fault|error|failure|alarm|warning|threat|oshibk|avari|neispr|ugroz",
+      "faultWords": "ошибк|авари|неисправ|угроз|тревог|fault|error|failure|accident|alarm|warning|threat|störung|stoerung|fehler|problem|oshibk|avari|neispr|ugroz|trevog",
+      "overheatWords": "перегрев|overheat|überhitz",
+      "bareWords": "авари|тревог|alarm|avari|trevog",
+      "notFault": {
+        "light": "освещ|свет(?!л)|ламп|прожектор|light|lamp|osvesh|svet(?!l)",
+        "lightKind": "аварийн|emergency|warning|avariin",
+        "weather": "ветер(?!ин|ан)|ветр|дожд|снег(?!от|оплав)|мороз(?!ил)|замороз|гроз(?!озащит)|wind(?!ow|fang|ing)|rain(?!water)|snow(?!melt)|frost|storm(?!water)|veter(?!in|an)|vetr|dozhd|sneg(?!ot|oplav)|moroz(?!il)|zamoroz|groz(?!ozash)|wetter|schnee",
+        "security": "охран|взлом|тревог|security|intrusion|burglar|alarm|okhran|ohran|vzlom|trevog|einbruch",
+        "guard": "охран|взлом|security|intrusion|burglar|okhran|ohran|vzlom|einbruch",
+        "equipment": "защит|приточ|вытяжн|вентуст|вентиляц|калорифер|котл|котел(?!ьн)|котёл(?!ьн)|насос|ибп|панел|модул|шлюз|контроллер|питан|щит(?!ов)|щр(?![а-яё])|перегрев|ёмкост|емкост|бак(?:а|у|ом|е|и|ов)?(?![а-яё])|резервуар|п\\d|ahu|ups(?![a-z])|panel|module|gateway|controller|boiler|pump|protect|supply|exhaust|ventil|heater|psu|power(?![a-z])|switchboard|overheat|tank|reservoir|überhitz|dali|knx|zashchit|zashit|kotl|kotel(?!n)|nasos|ibp|pritoch|ventust|kalorifer|shliuz|shlyuz|modul|shchit(?!ov)|peregrev|emkost|rezervuar",
+        "strong": "ошибк|неисправ|fault|error|störung|stoerung|fehler|oshibk|neispr",
+        "battery": "батаре|batt|batar",
+        "low": "разря[жд]|сел(?:а|и)?(?![а-яё])|низк|low|empty|flat|razr"
+      },
       "withWords": {
         "house": "fault",
         "severity": "important"
@@ -446,10 +490,9 @@
       "mobile_app"
     ],
     "cards_max": 2000,
-    "entity_id": "^[a-z_]+\\.[a-z0-9_]{1,200}$",
     "platform": "^[a-z0-9_]{1,64}$",
     "domain": "^[a-z_]{1,40}$",
-    "device_class": "^[a-z_]{0,30}$",
+    "device_class": "^[a-z0-9_]{0,40}$",
     "finding_key": "^[a-z_]{1,30}\\|[a-z_]+\\.[a-z0-9_]+$",
     "iso": "^\\d{4}-\\d{2}-\\d{2}T[0-9:.+\\-Z]{1,30}$",
     "local_max": 200,
@@ -483,6 +526,12 @@
     "max_members": 2000,
     "max_redirects": 5,
     "keep_backups": 3
+  },
+  "plan": {
+    "max_gzip_bytes": 524288,
+    "max_floors": 16,
+    "max_zones": 400,
+    "immutable_s": 31536000
   },
   "season": {
     "resend_s": 3600,
@@ -569,6 +618,11 @@
     "tick_s": 300,
     "max_skip": 200
   },
+  "errors": {
+    "window_s": 86400,
+    "bucket_s": 3600,
+    "kinds_max": 20
+  },
   "link": {
     "channels_max": 8,
     "reconnect_hint_wait_s": [
@@ -576,13 +630,40 @@
       30.0
     ],
     "lost_issue_after_s": 21600,
-    "big_frame_bytes": 262144,
     "connect_timeout_s": 8,
     "pair_timeout_s": 20,
     "unpair_timeout_s": 10,
     "knx_round_gap_s": 120,
     "knx_round_min_reads": 3,
-    "event_recent_s": 90
+    "event_recent_s": 90,
+    "knx_nodata_unanswered_min": 5,
+    "knx_nodata_quiet_min": 240,
+    "knx_unheard_grace_min": 15,
+    "knx_heard_save_delay_s": 5,
+    "reconnect_first_s": 1,
+    "reconnect_max_s": 60,
+    "unlinked_retry_s": 600,
+    "welcome_timeout_s": 15,
+    "heartbeat_s": 30,
+    "requests_max": 64,
+    "request_timeout_s": 60,
+    "wire": {
+      "frameMaxBytes": 16777216,
+      "preAuthMaxBytes": 65536,
+      "helloMaxBytes": 4096,
+      "statusMaxBytes": 262144,
+      "bigFrameBytes": 262144,
+      "haMessageMaxBytes": 67108864,
+      "partBytes": 1048576,
+      "messageMaxBytes": 83886080,
+      "partsOpenMax": 2,
+      "partsTtlS": 120,
+      "resumeWaitS": 15,
+      "resumeAnswersMax": 64,
+      "resumeAnswerBytesMax": 4194304,
+      "resumeTtlS": 120,
+      "resumeIdsMax": 4096
+    }
   },
   "ownership": {
     "gate_words": [
@@ -664,6 +745,7 @@
     ]
   },
   "presence": {
+    "lights_out_timeout_s": 15,
     "learn_days": 14,
     "jitter_min": 15,
     "slot_min": 15,
@@ -825,14 +907,7 @@
     },
     "state_all_margin_s": 1,
     "max_ramps": 4,
-    "max_ramp_min": 60,
-    "script_never_domains": [
-      "lock",
-      "alarm_control_panel",
-      "valve",
-      "siren",
-      "water_heater"
-    ]
+    "max_ramp_min": 60
   },
   "insight": {
     "inputs_max": 12,
@@ -844,6 +919,9 @@
     "gap_c": 0.5,
     "reach_c": 0.2,
     "learn_gap_c": 1.0,
+    "rate_digits": 4,
+    "gap_digits": 3,
+    "gap_floor_c": 1e-06,
     "samples": 20,
     "learn_min": 5,
     "rate_min_h": 0.25,
@@ -961,6 +1039,7 @@
     "factor_max": 10
   },
   "predict": {
+    "pts_digits": 3,
     "trend_days": 30,
     "ring_max": 48,
     "noise_k": 2,
@@ -1886,9 +1965,6 @@
     ]
   },
   "exposure": {
-    "dangerous_domains": [
-      "camera"
-    ],
     "assistants": [
       "conversation",
       "cloud.alexa",
@@ -1939,10 +2015,216 @@
       "climate",
       "water_heater",
       "humidifier"
-    ]
+    ],
+    "kind_re": "^[a-z0-9_]{1,40}$",
+    "source": {
+      "by_type": {
+        "ahu": "supply_air"
+      },
+      "by_domain": {
+        "climate": "room",
+        "water_heater": "tank",
+        "humidifier": "room"
+      },
+      "supply_domains": [
+        "climate"
+      ],
+      "supply_c": 30
+    }
   },
   "panel": {
     "reason_max": 200,
     "agent_max": 32
+  },
+  "journal": {
+    "fields": {
+      "light": [
+        "state",
+        "brightness"
+      ],
+      "switch": [
+        "state"
+      ],
+      "fan": [
+        "state",
+        "percentage",
+        "preset_mode"
+      ],
+      "cover": [
+        "state",
+        "current_position",
+        "current_tilt_position"
+      ],
+      "valve": [
+        "state",
+        "current_position"
+      ],
+      "climate": [
+        "state",
+        "temperature",
+        "target_temp_low",
+        "target_temp_high",
+        "fan_mode",
+        "preset_mode",
+        "swing_mode"
+      ],
+      "water_heater": [
+        "state",
+        "temperature"
+      ],
+      "humidifier": [
+        "state",
+        "humidity",
+        "mode"
+      ],
+      "lock": [
+        "state"
+      ],
+      "siren": [
+        "state"
+      ],
+      "scene": [
+        "pressed"
+      ],
+      "button": [
+        "pressed"
+      ],
+      "input_button": [
+        "pressed"
+      ],
+      "input_boolean": [
+        "state"
+      ],
+      "select": [
+        "state"
+      ],
+      "input_select": [
+        "state"
+      ],
+      "number": [
+        "state"
+      ],
+      "input_number": [
+        "state"
+      ],
+      "alarm_control_panel": [
+        "state"
+      ],
+      "media_player": [
+        "state",
+        "volume_level",
+        "source"
+      ]
+    },
+    "device_fields": {
+      "climate": [
+        "state",
+        "temperature",
+        "target_temp_low",
+        "target_temp_high",
+        "fan_mode",
+        "preset_mode"
+      ],
+      "water_heater": [
+        "state",
+        "temperature"
+      ],
+      "humidifier": [
+        "humidity"
+      ],
+      "lock": [
+        "state"
+      ],
+      "alarm_control_panel": [
+        "state"
+      ]
+    },
+    "temperature_fields": [
+      "temperature",
+      "target_temp_low",
+      "target_temp_high"
+    ],
+    "percent_fields": [
+      "brightness",
+      "percentage",
+      "current_position",
+      "current_tilt_position",
+      "humidity",
+      "volume_level"
+    ],
+    "report_keys": [
+      "temperature_address"
+    ],
+    "skip_platforms": [
+      "group",
+      "switch_as_x"
+    ],
+    "keep_days": 30,
+    "max_rows": 20000,
+    "page_max": 1000,
+    "settle_s": 4,
+    "defer_s": 0.5,
+    "knx_window_s": 2,
+    "echo_s": 5,
+    "travel_s": 180,
+    "start_delay_s": 60,
+    "ctx_max": 500,
+    "heard_max": 2000,
+    "roles_every_s": 300,
+    "prune_every_s": 3600,
+    "save_delay_s": 30,
+    "devices_max": 5000,
+    "text_max": 120
+  },
+  "renames": {
+    "flush_delay_s": 2,
+    "log_max": 50,
+    "index_save_s": 60
+  },
+  "protected": {
+    "lockLike": [
+      "lock",
+      "alarm_control_panel",
+      "valve"
+    ],
+    "sirenLike": [
+      "siren"
+    ],
+    "coverClasses": [
+      "garage",
+      "gate",
+      "door"
+    ],
+    "roles": {
+      "write": [
+        "lock",
+        "alarm_control_panel",
+        "valve"
+      ],
+      "voice": [
+        "lock",
+        "alarm_control_panel",
+        "valve",
+        "camera"
+      ],
+      "dashboard": [
+        "lock",
+        "alarm_control_panel",
+        "valve",
+        "siren",
+        "camera"
+      ],
+      "script": [
+        "lock",
+        "alarm_control_panel",
+        "valve",
+        "siren",
+        "water_heater"
+      ]
+    }
+  },
+  "text": {
+    "unsafe": "[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f\\x7f-\\x84\\x86-\\x9f\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069\\ufeff]",
+    "breaks": "[\\t\\n\\r\\x85\\u2028\\u2029]"
   }
 }

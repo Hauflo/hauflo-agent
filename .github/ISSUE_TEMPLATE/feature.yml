@@ -1,0 +1,15 @@
+name: Feature request
+description: Something the agent should do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The situation
+      description: Which site, which devices, what you are trying to achieve and where the agent stops short.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would expect to see

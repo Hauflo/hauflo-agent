@@ -1,0 +1,10 @@
+{
+  "readers": [
+    "eventKind",
+    "gateName",
+    "heartbeat",
+    "kindDanger",
+    "kindUpkeep",
+    "quietName"
+  ]
+}

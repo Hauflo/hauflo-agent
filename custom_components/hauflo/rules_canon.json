@@ -4,7 +4,8 @@
     "schedule",
     "actions_by_domain",
     "repeat",
-    "state_is"
+    "state_is",
+    "ideas"
   ],
   "engine": {
     "tick_s": 60,
@@ -237,6 +238,15 @@
       30
     ],
     "day_s": 86400
+  },
+  "lifecycle": {
+    "review_days": [
+      14,
+      30
+    ],
+    "offer_repeat_days": 7,
+    "offer_repeats": 2,
+    "text_len": 300
   },
   "actions_by_domain": {
     "switch": {

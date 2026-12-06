@@ -1,1 +1,1 @@
-"""0.41 — the health of the house's Home Assistant itself: the age of the last backup, free disk space, an update of core / OS / Supervisor waiting, the certificate of the external https address running out."""
+"""The health of the house's Home Assistant itself: the age of the last backup, free disk space, a pending core / OS / Supervisor update and the external https certificate running out."""

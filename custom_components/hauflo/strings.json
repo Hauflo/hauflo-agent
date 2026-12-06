@@ -3,69 +3,69 @@
     "step": {
       "user": {
         "title": "Connect to Hauflo",
-        "description": "The connection code is in Hauflo: your project → “Connect the site” → “Get a code”. It works once, for 30 minutes. Enter only the code — Hauflo picks the server from the code.",
+        "description": "The connection code is in Hauflo: your site → ⚙ “Site settings” → “Connection” → “Get a code”. It works once, for 30 minutes. Enter only the code — Hauflo picks the server from the code. Keep this window open until it finishes: a code from a closed window is used up — get a new one in Hauflo. What goes to Hauflo's cloud: the states and registry of this Home Assistant that the agent's fixed list allows, and the action log (who did what, in which room) while the site's monitoring is on — never camera images, passwords or where people are. Details and the privacy policy: {privacy_eu}, for Russia {privacy_ru}.",
         "data": {
           "code": "Connection code",
-          "confirm_takeover": "Yes, move this Home Assistant to this project (the site it is connected to now loses its connection)"
+          "confirm_takeover": "Yes, move this Home Assistant to this site (the one it is connected to now loses its connection)"
         },
         "data_description": {
-          "code": "The code from Hauflo: your project → “Connect the site” → “Get a code” (9 characters, an “RU-” or “EU-” region in front is fine). Spaces and dashes don't matter. It works once, for 30 minutes.",
-          "confirm_takeover": "Check only if this Home Assistant really moves to this project: the site in Hauflo it is connected to now — of another company or of your own — loses its connection."
+          "code": "The code from Hauflo: your site → ⚙ “Site settings” → “Connection” → “Get a code” (type it as shown, 9 characters plus the region letters in front if there are any). Spaces and dashes don't matter. It works once, for 30 minutes.",
+          "confirm_takeover": "Check only if this Home Assistant really moves to this site: the site in Hauflo it is connected to now — of another company or of your own — loses its connection."
         },
         "sections": {
           "advanced": {
             "name": "Advanced",
             "data": {
-              "server": "Own server (empty = by the code)"
+              "server": "Own Hauflo server"
             },
             "data_description": {
-              "server": "Leave empty: the code's region (RU-, EU-) picks Hauflo's server itself — a code with RU- goes to the Russian server. Fill in only for your own Hauflo server."
+              "server": "Leave empty: the code picks Hauflo's server. Fill in only for your own Hauflo server (https://…)."
             }
           }
         }
       },
       "reauth_confirm": {
         "title": "Reconnect the Hauflo agent",
-        "description": "Hauflo no longer knows this Home Assistant: the agent was disconnected or the project deleted. Get a new code in Hauflo (your project → “Connect the site” → “Get a code”). This entry will be updated; you don't need to remove it.",
+        "description": "Hauflo no longer knows this Home Assistant: the agent was disconnected or the site deleted. Get a new code in Hauflo (your site → ⚙ “Site settings” → “Connection” → “Get a code”). This entry will be updated; you don't need to remove it.",
         "data": {
           "code": "Connection code",
-          "confirm_takeover": "Yes, move this Home Assistant to this project (the site it is connected to now loses its connection)"
+          "confirm_takeover": "Yes, move this Home Assistant to this site (the one it is connected to now loses its connection)"
         },
         "data_description": {
-          "code": "The code from Hauflo: your project → “Connect the site” → “Get a code” (9 characters, an “RU-” or “EU-” region in front is fine). Spaces and dashes don't matter. It works once, for 30 minutes.",
-          "confirm_takeover": "Check only if this Home Assistant really moves to this project: the site in Hauflo it is connected to now — of another company or of your own — loses its connection."
+          "code": "The code from Hauflo: your site → ⚙ “Site settings” → “Connection” → “Get a code” (type it as shown, 9 characters plus the region letters in front if there are any). Spaces and dashes don't matter. It works once, for 30 minutes.",
+          "confirm_takeover": "Check only if this Home Assistant really moves to this site: the site in Hauflo it is connected to now — of another company or of your own — loses its connection."
         },
         "sections": {
           "advanced": {
             "name": "Advanced",
             "data": {
-              "server": "Own server (empty = by the code)"
+              "server": "Own Hauflo server"
             },
             "data_description": {
-              "server": "Leave empty: the code's region (RU-, EU-) picks Hauflo's server itself — a code with RU- goes to the Russian server. Fill in only for your own Hauflo server."
+              "server": "Leave empty: the code picks Hauflo's server. Fill in only for your own Hauflo server (https://…)."
             }
           }
         }
       },
       "reconfigure": {
-        "title": "Connect to another Hauflo project",
-        "description": "Get a new code in Hauflo (your project → “Connect the site” → “Get a code”). This entry is updated; the agent's Home Assistant user stays.",
+        "title": "Connect to another Hauflo site",
+        "description": "Get a new code in Hauflo (your site → ⚙ “Site settings” → “Connection” → “Get a code”). This entry is updated; the agent's Home Assistant user stays.",
         "data": {
           "code": "Connection code",
-          "confirm_takeover": "Yes, move this Home Assistant to this project (the site it is connected to now loses its connection)"
+          "confirm_takeover": "Yes, move this Home Assistant to this site (the one it is connected to now loses its connection)"
         },
         "data_description": {
-          "code": "The code from Hauflo: your project → “Connect the site” → “Get a code” (9 characters, an “RU-” or “EU-” region in front is fine). Spaces and dashes don't matter. It works once, for 30 minutes.",
-          "confirm_takeover": "Check only if this Home Assistant really moves to this project: the site in Hauflo it is connected to now — of another company or of your own — loses its connection."
+          "code": "The code from Hauflo: your site → ⚙ “Site settings” → “Connection” → “Get a code” (type it as shown, 9 characters plus the region letters in front if there are any). Spaces and dashes don't matter. It works once, for 30 minutes.",
+          "confirm_takeover": "Check only if this Home Assistant really moves to this site: the site in Hauflo it is connected to now — of another company or of your own — loses its connection."
         },
         "sections": {
           "advanced": {
             "name": "Advanced",
             "data": {
-              "server": "Own server (empty = by the code)"
+              "server": "Own Hauflo server"
             },
             "data_description": {
-              "server": "Leave empty: the code's region (RU-, EU-) picks Hauflo's server itself — a code with RU- goes to the Russian server. Fill in only for your own Hauflo server."
+              "server": "Leave empty: the code picks Hauflo's server. Fill in only for your own Hauflo server (https://…)."
             }
           }
         }
@@ -82,7 +82,7 @@
       },
       "transfer": {
         "title": "Confirm the request to take over this site's service?",
-        "description": "“{company}” has asked Hauflo support to hand this site's service over to it.\n\nIf you own this site and asked for it, choose “Yes”: your confirmation is attached to the request. Nothing changes now: Hauflo support decides after telling the previous company (usually in 14 days). If the request is granted, “{company}” gets this site's setup in Hauflo and becomes the contact on the alarm cards; the previous company loses access.\n\nDidn't ask for it? Choose “No”.",
+        "description": "“{company}” has asked Hauflo support to hand this site's service over to it.\n\nIf you own this site and asked for it, choose “Yes”: your confirmation is attached to the request. Nothing changes now: Hauflo support decides after telling the previous company (usually in 14 days). If the request is granted, “{company}” gets this site's setup in Hauflo and becomes the contact on the alarm cards; the previous company loses access.\n\nDidn't ask for it? Choose “No”.",
         "menu_options": {
           "transfer_yes": "Yes, I confirm the request",
           "transfer_no": "No, change nothing"
@@ -100,12 +100,22 @@
       }
     },
     "error": {
-      "invalid_code": "The code is wrong or expired. A code works once, for 30 minutes — get a new one in Hauflo.",
-      "cannot_connect": "Can't reach Hauflo. Check that this Home Assistant has internet access, then enter the code again.",
-      "https_required": "Hauflo's address must be https:// (http only for a local server).",
+      "invalid_code": "There is no such code: check the characters. A code works once — if it was already used to connect, get a new one in Hauflo (your site → ⚙ “Site settings” → “Connection” → “Get a code”).",
+      "cannot_connect": "Can't reach Hauflo ({server}). Check that this Home Assistant has internet access, then enter the code again.",
+      "too_many_attempts": "Too many attempts from this address — wait 10 minutes and enter the code again.",
+      "server_unavailable": "Hauflo's server ({server}) is temporarily unavailable. Try again in a few minutes.",
+      "https_required": "The address “{server}” in “Advanced” → “Own Hauflo server” won't do: it must be https://. Plain http:// only for a server in the local network (a private IP address or a name without dots). Fix the address or clear the field — the code picks the server.",
       "takeover_confirm": "This Home Assistant is connected to a site of ANOTHER Hauflo account. If you continue, it leaves that account and the old site loses its connection. If that is intended, check the box “Yes, move…” and press Submit; otherwise close this window.",
-      "relink_confirm": "This Home Assistant is connected to another project of your company in Hauflo — “{project}”. If you continue, it moves to this project, and “{project}” loses its connection (its monitoring and alarms stop). If that is intended, check the box “Yes, move…” and press Submit; otherwise close this window.",
-      "transfer_ask": "Your decision is needed: hand this site's service over to another company?"
+      "relink_confirm": "This Home Assistant is connected to another site of your company in Hauflo — “{project}”. If you continue, it moves to this site, and “{project}” loses its connection (its monitoring and alarms stop). If that is intended, check the box “Yes, move…” and press Submit; otherwise close this window.",
+      "transfer_ask": "Your decision is needed: hand this site's service over to another company?",
+      "code_expired": "The code has expired: it works for 30 minutes. Get a new one in Hauflo (your site → ⚙ “Site settings” → “Connection” → “Get a code”).",
+      "bad_code_format": "This is not a connection code: it has 9 letters and digits (like 7KQ-4MZ-9TA), possibly with 2 region letters in front (RU-…). Spaces and dashes don't matter.",
+      "transfer_mismatch": "This code confirms handing a site over to another company and is entered only in a Home Assistant already connected to Hauflo: “Settings” → “Devices & services” → Hauflo → ⋮ → “Reconfigure”. To connect, get a connection code in Hauflo (your site → ⚙ “Site settings” → “Connection”).",
+      "own_server_unreachable": "The server {server} does not answer. Check the address in “Advanced” → “Own Hauflo server” and that the server is running, or clear the field — the code picks Hauflo's server.",
+      "bad_certificate": "The server {server} failed the https check: its certificate is expired, self-signed or issued for another name — or this Home Assistant's clock is wrong. Your own server's address is in “Advanced” → “Own Hauflo server”.",
+      "server_refused": "The server {server} refused the connection request. If your own server is set in “Advanced”, check its address; otherwise contact Hauflo support.",
+      "not_hauflo": "Something other than a Hauflo server answers at {server}. Check “Own Hauflo server” in “Advanced” or clear the field — the code picks the server. If the field is empty, a proxy or filter in this Home Assistant's network replaces the answer.",
+      "already_transferred": "This Home Assistant is already connected to the company receiving the site: no transfer is needed, nothing to do."
     },
     "abort": {
       "already_configured": "Hauflo is already connected in this Home Assistant.",
@@ -114,7 +124,7 @@
       "reconfigure_successful": "The Hauflo agent is connected with the new code.",
       "transfer_declined": "Nothing changed: this Home Assistant stays linked to the previous company.",
       "transfer_recorded": "Done: your confirmation is attached to the request of “{company}”. Nothing changed in this Home Assistant; Hauflo support decides after telling the previous company, and you will see the new company here once it is decided.",
-      "transfer_via_request": "Nothing changed. A site’s service now goes to another company only by Hauflo support's decision: the new company files a site transfer request in the Hauflo app and gives you a code to confirm it here."
+      "transfer_via_request": "Nothing changed. A site's service now goes to another company only by Hauflo support's decision: the new company files a site transfer request in the Hauflo app and gives you a code to confirm it here."
     }
   },
   "entity": {
@@ -305,7 +315,8 @@
           "current": "Up to date",
           "refreshed": "Refreshed",
           "apply": "Waiting to be applied",
-          "update": "Agent update needed"
+          "update": "Agent update needed",
+          "decision": "Waiting for a decision in Hauflo"
         },
         "state_attributes": {
           "reason": {
@@ -358,7 +369,7 @@
     "step": {
       "init": {
         "title": "Hauflo at this site",
-        "description": "Connected to project “{project}” on {server} — [open Hauflo]({url}).\n\n**Who services this site:** {service}\n\n**Access history:** {history}\n\nHauflo sends KNX commands only to the addresses below. Every address Hauflo asked for is allowed.",
+        "description": "Connected to site “{project}” on {server} — [open Hauflo]({url}).\n\n**Who services this site:** {service}\n\n**Access history:** {history}\n\nHauflo sends KNX commands only to the addresses below. Every address Hauflo asked for is allowed.",
         "data": {
           "allow_changes": "Allow Hauflo to change this site's setup",
           "ranges": "Allowed addresses (1/1/5, a span 1/1/1-21 or a whole group 1/1; comma-separated or one per line)",
@@ -366,7 +377,7 @@
           "intercom": "Set up the intercom"
         },
         "data_description": {
-          "allow_changes": "Off: Hauflo changes nothing in Home Assistant — deploys, dashboards, rooms, KNX entities and backups started by Hauflo are refused. Monitoring, alarms and voice keep working.",
+          "allow_changes": "Off: Hauflo changes nothing in Home Assistant — project applies, dashboards, rooms, KNX entities and backups started by Hauflo are refused. Monitoring, alarms and voice keep working.",
           "ranges": "Remove any Hauflo must not control (a gate, a lock).",
           "independent": "Next step explains it: the dashboard cards stay in /config/www/hauflo and the alarm automations are brought up to date. Nothing is deleted.",
           "intercom": "On the next step — the doors: the panel model, its address and how to open the door."
@@ -374,7 +385,7 @@
       },
       "init_pending": {
         "title": "Hauflo at this site",
-        "description": "Connected to project “{project}” on {server} — [open Hauflo]({url}).\n\n**Who services this site:** {service}\n\n**Access history:** {history}\n\nHauflo sends KNX commands only to the allowed addresses. Hauflo asked for these and waits for your permission: {pending}. They are NOT allowed until you check them below. Check each one: it may be a gate or a lock. Unchecked ones are declined when you save.",
+        "description": "Connected to site “{project}” on {server} — [open Hauflo]({url}).\n\n**Who services this site:** {service}\n\n**Access history:** {history}\n\nHauflo sends KNX commands only to the allowed addresses. Hauflo asked for these and waits for your permission: {pending}. They are NOT allowed until you check them below. Check each one: it may be a gate or a lock. Unchecked ones are declined when you save.",
         "data": {
           "allow_changes": "Allow Hauflo to change this site's setup",
           "ranges": "Allowed addresses (1/1/5, a span 1/1/1-21 or a whole group 1/1; comma-separated or one per line)",
@@ -383,7 +394,7 @@
           "intercom": "Set up the intercom"
         },
         "data_description": {
-          "allow_changes": "Off: Hauflo changes nothing in Home Assistant — deploys, dashboards, rooms, KNX entities and backups started by Hauflo are refused. Monitoring, alarms and voice keep working.",
+          "allow_changes": "Off: Hauflo changes nothing in Home Assistant — project applies, dashboards, rooms, KNX entities and backups started by Hauflo are refused. Monitoring, alarms and voice keep working.",
           "ranges": "Remove any Hauflo must not control (a gate, a lock).",
           "accept_pending": "Check only your own project's addresses. Check each one: it may be a gate or a lock.",
           "independent": "Next step explains it: the dashboard cards stay in /config/www/hauflo and the alarm automations are brought up to date. Nothing is deleted.",
@@ -392,7 +403,7 @@
       },
       "independent": {
         "title": "Make the site independent",
-        "description": "What happens:\n- The Hauflo dashboard cards are copied to /config/www/hauflo and added as dashboard resources, so the family's dashboard works without the agent.\n- Every enabled Hauflo alarm rule is brought up to date as an ordinary automation `hauflo_alarm_…` in automations.yaml: the same sensors and alarm states, a push to the same Home Assistant app phones (critical where the rule is), a notification in HA and the rule's button. A backup copy of automations.yaml is made first. An automation edited by hand is left as it is.\n- Nothing is deleted. The alarm automations keep working after the integration is removed.\n\nWhat stops working once Hauflo is removed:\n- Cloud monitoring: “agent offline”, “KNX bus silent”, the monitoring page and the service company's view.\n- Telegram alarms and the alarm history in Hauflo.\n- Deploys and updates from the project, guest links, “Away” presence simulation, voice sentences, editing the family's automations and scenes on the dashboard (the ones already made keep running).\n\nSubmit to do it."
+        "description": "What happens:\n- The Hauflo dashboard cards are copied to /config/www/hauflo and added as dashboard resources, so the customer's dashboard works without the agent.\n- Every enabled Hauflo alarm rule is brought up to date as an ordinary automation `hauflo_alarm_…` in automations.yaml: the same sensors and alarm states, a push to the same Home Assistant app phones (critical where the rule is), a notification in HA and the rule's button. A backup copy of automations.yaml is made first. An automation edited by hand is left as it is.\n- Nothing is deleted. The alarm automations keep working after the integration is removed.\n\nWhat stops working once Hauflo is removed:\n- Cloud monitoring: “agent offline”, “KNX bus silent”, the monitoring page and the service company's view.\n- Telegram alarms and the alarm history in Hauflo.\n- Project applies and updates, guest links, “Away” presence simulation, voice sentences, editing the customer's automations and scenes on the dashboard (the ones already made keep running).\n\nSubmit to do it."
       },
       "independent_done": {
         "title": "The site is independent",
@@ -429,20 +440,20 @@
   },
   "issues": {
     "link_lost": {
-      "title": "No link to Hauflo for {hours} hours",
-      "description": "This Home Assistant has not reached Hauflo ({server}) for {hours} hours. Everything works as before, but monitoring, alarms to Telegram and deploys from Hauflo wait for the link. Check the internet connection of this Home Assistant; the agent reconnects by itself. This message goes away when the link is back."
+      "title": "No link to Hauflo for {hours} hours",
+      "description": "This Home Assistant has not reached Hauflo ({server}) for {hours} hours. Everything works as before, but monitoring, alarms to Telegram and applying from Hauflo wait for the link. Check the internet connection of this Home Assistant; the agent reconnects by itself. This message goes away when the link is back."
     },
     "unlinked": {
       "title": "Hauflo no longer knows this Home Assistant",
-      "description": "The project was disconnected or deleted in Hauflo, so the agent stopped connecting. To connect it again, get a new code in Hauflo (project → “Connect the site” → “Get a code”) and enter it in Settings → Devices & services → Hauflo → Re-configure. If you don't use Hauflo any more, delete the integration."
+      "description": "The site was disconnected or deleted in Hauflo, so the agent stopped connecting. To connect it again, get a new code in Hauflo (site → ⚙ “Site settings” → “Connection” → “Get a code”) and enter it in Settings → Devices & services → Hauflo → Re-configure. If you don't use Hauflo any more, delete the integration."
     },
     "ranges_pending": {
-      "title": "Hauflo asks to allow {count} KNX addresses (project “{project}”)",
+      "title": "Hauflo asks to allow {count} KNX addresses (project “{project}”)",
       "fix_flow": {
         "step": {
           "confirm": {
             "title": "Allow Hauflo to send to these KNX addresses?",
-            "description": "Project “{project}” writes to {count} group addresses that aren't allowed yet:\n\n**Added:** {ranges}\n\n**Removed from the allowed list** (no address of this project is there): {removed}\n\nAllow only addresses of your own project. Never allow gates, locks or groups of other systems. You can change the list later: Settings → Devices & services → Hauflo → Configure.",
+            "description": "Project “{project}” writes to {count} group addresses that aren't allowed yet:\n\n**Added:** {ranges}\n\n**Removed from the allowed list** (no address of this project is there): {removed}\n\nAllow only addresses of your own project. Never allow gates, locks or groups of other systems. You can change the list later: Settings → Devices & services → Hauflo → Configure.",
             "menu_options": {
               "allow": "Allow",
               "decline": "Decline"
@@ -464,7 +475,7 @@
     },
     "outdated": {
       "title": "The Hauflo agent needs an update",
-      "description": "This agent is version {version}; Hauflo needs at least {minimum} (latest: {latest}). Deploys and some features may fail until it is updated: Settings → Updates → Hauflo → Install, then restart Home Assistant."
+      "description": "This agent is version {version}; Hauflo needs at least {minimum} (latest: {latest}). Applying a project and some features may fail until it is updated: Settings → Updates → Hauflo → Install, then restart Home Assistant."
     },
     "cards_plugin_outdated": {
       "title": "Hauflo Cards plugin is older than the agent's cards",
@@ -512,7 +523,7 @@
       "message": "Id: a-z, 0-9, _ (up to {n})."
     },
     "rules_bad_name": {
-      "message": "Name: up to {n} printable characters."
+      "message": "Name: up to {n} printable characters."
     },
     "rules_bad_entity": {
       "message": "{what}: an HA entity (domain.id) expected."
@@ -521,7 +532,7 @@
       "message": "Attribute: a-z and _."
     },
     "rules_bad_time": {
-      "message": "“For” time: 0–{n} min."
+      "message": "“For” time: 0–{n} min."
     },
     "rules_bad_number": {
       "message": "{what}: a number expected (up to ±{n})."
@@ -566,7 +577,7 @@
       "message": "Mode: one of the thermostat's modes (off, heat, cool, auto, dry, fan_only, heat_cool)."
     },
     "rules_bad_text": {
-      "message": "Notification text: up to {n} printable characters."
+      "message": "Notification text: up to {n} printable characters."
     },
     "rules_client_action": {
       "message": "Allowed: lights, covers, a scene, a script, buttons, a list choice, a number, a fan, a socket, a thermostat, “notify me”."
@@ -593,13 +604,13 @@
       "message": "The low value must be below the high one."
     },
     "rules_limit_conditions": {
-      "message": "At most {n} conditions."
+      "message": "At most {n} conditions."
     },
     "rules_limit_actions": {
       "message": "Actions: 1 to {n}."
     },
     "rules_limit_rules": {
-      "message": "At most {n} rules at a site."
+      "message": "At most {n} rules at a site."
     },
     "rules_limit_bus_reads": {
       "message": "At most {n} “read after a command” rules at a site."
@@ -611,10 +622,10 @@
       "message": "Not a KNX group address: {ga} (1/2/3, 1/234 or a number)."
     },
     "rules_bus_read_delay": {
-      "message": "Read after: {lo} to {hi} s."
+      "message": "Read after: {lo} to {hi} s."
     },
     "rules_limit_derived": {
-      "message": "At most {n} derived values."
+      "message": "At most {n} derived values."
     },
     "rules_bad_back": {
       "message": "Back to normal: reverse, nothing or own actions."
@@ -656,7 +667,7 @@
       "message": "Unknown kind: {kind}."
     },
     "rules_bad_sources": {
-      "message": "Sources: {lo}–{hi} numeric sensors, no repeats, not another Hauflo value."
+      "message": "Sources: {lo}–{hi} numeric sensors, no repeats, not another Hauflo value."
     },
     "rules_no_value": {
       "message": "No such derived value."
@@ -686,10 +697,10 @@
       "message": "{label} {value} · not in effect now (“only if”)."
     },
     "rules_explain_pending_on": {
-      "message": "{label} {value}, {threshold} — acts in {minutes} min."
+      "message": "{label} {value}, {threshold} — acts in {minutes} min."
     },
     "rules_explain_pending_off": {
-      "message": "{label} {value} — normal, back in {minutes} min."
+      "message": "{label} {value} — normal, back in {minutes} min."
     },
     "rules_explain_pending": {
       "message": "{label} {value}, {threshold}."
@@ -737,7 +748,7 @@
       "message": "“Not equal to” is only for a rule by a device's state, and only yes or no."
     },
     "rules_is_count": {
-      "message": "\"Equal to\" takes 1 to {n} values."
+      "message": "\"Equal to\" takes 1 to {n} values."
     },
     "rules_is_value": {
       "message": "Value “{value}” does not fit “{entity}”: allowed {options}."
@@ -770,7 +781,7 @@
       "message": "“{name}”: the supply fan is off — the heater is not switched on. Check the unit (a Hauflo hint, not a protection)."
     },
     "rules_warn_rate": {
-      "message": "“{name}”: {entity} switched {n} times in an hour — the rule waits until {time} to spare the equipment."
+      "message": "“{name}”: {entity} switched {n} times in an hour — the rule waits until {time} to spare the equipment."
     },
     "rules_warn_paused": {
       "message": "“{name}”: {entity} was changed by hand several times — the rule is paused. Switch it on again when sorted."
@@ -794,13 +805,13 @@
       "message": "Now {value}, {threshold} — acts at once."
     },
     "rules_preview_wait": {
-      "message": "Now {value}, {threshold} — acts if it stays so for {minutes} min."
+      "message": "Now {value}, {threshold} — acts if it stays so for {minutes} min."
     },
     "rules_preview_normal": {
       "message": "Now {value} — normal; acts when {threshold}."
     },
     "rules_preview_normal_for": {
-      "message": "Now {value} — normal; acts when {threshold} for {minutes} min."
+      "message": "Now {value} — normal; acts when {threshold} for {minutes} min."
     },
     "rules_recipe_heater_outdoor": {
       "message": "Heater by the outdoor temperature"
@@ -860,10 +871,10 @@
       "message": "Looks like it's time for {to} — switch? {why}"
     },
     "season_suggest_why_heat": {
-      "message": "Outside, the daily average has been below {threshold}° for {days} days in a row."
+      "message": "Outside, the daily average has been below {threshold}° for {days} days in a row."
     },
     "season_suggest_why_cool": {
-      "message": "Outside, the daily average has been above {threshold}° for {days} days in a row."
+      "message": "Outside, the daily average has been above {threshold}° for {days} days in a row."
     },
     "season_act_switch": {
       "message": "Switch"
@@ -887,7 +898,7 @@
       "message": "{entity} is on / off: only “sum” (hours on in the period)."
     },
     "rules_window_history": {
-      "message": "This value is read from HA's history: the whole window must fit into {n} days."
+      "message": "This value is read from HA's history: the whole window must fit into {n} days."
     },
     "rules_window_when": {
       "message": "For a value over a period: below / above / outside / between."
@@ -899,7 +910,7 @@
       "message": "The rule's outputs: on / off (suggestion, auto action)."
     },
     "rules_bad_snooze": {
-      "message": "“Not now” for {lo}–{hi} days."
+      "message": "“Not now” for {lo}–{hi} days."
     },
     "rules_bad_quiet": {
       "message": "Quiet hours: from and to as HH:MM, different from each other."
@@ -908,10 +919,10 @@
       "message": "Season: heat (winter) or cool (summer)."
     },
     "rules_explain_window_normal": {
-      "message": "{label}, {stat}: {value} · {held} of {n} in a row {threshold}."
+      "message": "{label}, {stat}: {value} · {held} of {n} in a row {threshold}."
     },
     "rules_explain_window_active": {
-      "message": "{label}, {stat}: {value} · in effect since {time}; back after {n} in a row {back}."
+      "message": "{label}, {stat}: {value} · in effect since {time}; back after {n} in a row {back}."
     },
     "rules_explain_window_no_data": {
       "message": "{label}: no data for {missing} of the last {n} ({stat}) — the rule waits and changes nothing."
@@ -923,7 +934,7 @@
       "message": "{stat}: {value}; {held} in a row {threshold} — it would act now."
     },
     "rules_preview_window_normal": {
-      "message": "{stat}: {value}; {held} of {n} in a row {threshold} — normal now."
+      "message": "{stat}: {value}; {held} of {n} in a row {threshold} — normal now."
     },
     "rules_suggest_on": {
       "message": "{why}. Do it?"
@@ -936,6 +947,48 @@
     },
     "rules_act_later": {
       "message": "Not now"
+    },
+    "rules_offer_title": {
+      "message": "An idea for your home"
+    },
+    "rules_offer_message": {
+      "message": "I can do this: {name}. {now} Switch it on?"
+    },
+    "rules_offer_yes": {
+      "message": "Switch on"
+    },
+    "rules_offer_no": {
+      "message": "No, thanks"
+    },
+    "rules_review_title": {
+      "message": "How the rule is doing"
+    },
+    "rules_review_message": {
+      "message": "“{name}” acted {n} time(s) in {days} days. Keep it?"
+    },
+    "rules_review_keep": {
+      "message": "Keep"
+    },
+    "rules_review_off": {
+      "message": "Switch off"
+    },
+    "rules_review_tune": {
+      "message": "Adjust"
+    },
+    "rules_ideas_off": {
+      "message": "Ideas for the client are off for this site — switch them on first."
+    },
+    "rules_offer_locked": {
+      "message": "A protective rule (frost, leak, a valve) is never the client's to switch — it can't be offered."
+    },
+    "rules_no_offer": {
+      "message": "This rule has no open idea to answer."
+    },
+    "rules_no_review": {
+      "message": "This rule has no review to answer now."
+    },
+    "rules_review_not_allowed": {
+      "message": "Your service answers the review of this rule."
     },
     "rules_recipe_season": {
       "message": "Winter / summer by the outdoor temperature"
@@ -1004,7 +1057,7 @@
       "message": "sum per week"
     },
     "automations_helper": {
-      "message": "Hauflo · {stat} ({n} sensors)"
+      "message": "Hauflo · {stat} ({n} sensors)"
     },
     "automations_stat_mean": {
       "message": "mean"
@@ -1091,7 +1144,7 @@
       "message": "📵 {title}: no data"
     },
     "alarm_native_nodata": {
-      "message": "No data for {minutes} min: {names}. Until it is back, no alarm can come from it. Check the power; if that does not help, call your service."
+      "message": "No data for {minutes} min: {names}. Until it is back, no alarm can come from it. Check the power; if that does not help, call your service."
     },
     "alarm_native_nodata_back_title": {
       "message": "✅ {title}: data back"
@@ -1103,10 +1156,10 @@
       "message": "📳 {title}"
     },
     "alarm_native_chatter": {
-      "message": "{name}: keeps going off and back ({count} times in {minutes} min) — looks like a faulty sensor. The rule's notifications are muted until its sensors stay calm for {minutes} min; the screen still shows them."
+      "message": "{name}: keeps going off and back ({count} times in {minutes} min) — looks like a faulty sensor. The rule's notifications are muted until its sensors stay calm for {minutes} min; the screen still shows them."
     },
     "alarm_native_chatter_ha": {
-      "message": "{name}: keeps going off and back ({count} times in {minutes} min) — looks like a faulty sensor. Check it: the rule's alarms keep coming."
+      "message": "{name}: keeps going off and back ({count} times in {minutes} min) — looks like a faulty sensor. Check it: the rule's alarms keep coming."
     },
     "event_push_title": {
       "message": "{what} · {where}"
@@ -1184,7 +1237,7 @@
       "message": "tamper alarm"
     },
     "lock_op_wrong": {
-      "message": "{n} wrong attempts in a row"
+      "message": "{n} wrong attempts in a row"
     },
     "lock_by_fingerprint": {
       "message": "by fingerprint"
@@ -1253,16 +1306,16 @@
       "message": "The “{do}” value has a wrong format."
     },
     "rules_bad_schedule": {
-      "message": "Schedule: 1 to {n} moments (a time or sunrise/sunset) and at least one day."
+      "message": "Schedule: 1 to {n} moments (a time or sunrise/sunset) and at least one day."
     },
     "rules_bad_sun_offset": {
-      "message": "Sunrise/sunset offset: {lo} to {hi} min."
+      "message": "Sunrise/sunset offset: {lo} to {hi} min."
     },
     "rules_bad_repeat": {
-      "message": "Repeat: {lo} to {hi} times, every {s_lo} to {s_hi} s; only a press, a pulse, a toggle, a scene or a script (a pulse repeats after it ends)."
+      "message": "Repeat: {lo} to {hi} times, every {s_lo} to {s_hi} s; only a press, a pulse, a toggle, a scene or a script (a pulse repeats after it ends)."
     },
     "rules_pulse_min_on": {
-      "message": "A pulse can't be shorter than {n} s for this purpose."
+      "message": "A pulse can't be shorter than {n} s for this purpose."
     },
     "rules_explain_scheduled": {
       "message": "Waiting for {next}."
@@ -1400,10 +1453,10 @@
       "message": "{title} · all sensors"
     },
     "alarm_native_rule_description": {
-      "message": "Made by Hauflo from the alarm rule. Watches: {sources}. Alarm — a sensor in alarm for {hold} s. To: {phones}. {repeat} The rule's sensors — the helper “{group}”, “Accepted” — the helper “{helper}” (the push button, a card or the toggle). A chattering sensor and “no data” are watched by the Hauflo service. A Home Assistant restart while the alarm is open gives one more push."
+      "message": "Made by Hauflo from the alarm rule. Watches: {sources}. Alarm — a sensor in alarm for {hold} s. To: {phones}. {repeat} The rule's sensors — the helper “{group}”, “Accepted” — the helper “{helper}” (the push button, a card or the toggle). A chattering sensor and “no data” are watched by the Hauflo service. A Home Assistant restart while the alarm is open gives one more push."
     },
     "alarm_native_repeat_plan": {
-      "message": "Repeated while nobody has pressed “Accept” and a sensor is in alarm: {more} more times every {every} min, then every {slow} min."
+      "message": "Repeated while nobody has pressed “Accept” and a sensor is in alarm: {more} more times every {every} min, then every {slow} min."
     },
     "alarm_native_no_repeat_plan": {
       "message": "One push, no repeats."
@@ -1412,7 +1465,7 @@
       "message": "Alarm: {title} — back to normal"
     },
     "alarm_native_back_description": {
-      "message": "Made by Hauflo from the alarm rule “{title}”: every sensor of the rule in normal for {back} s (after “no data” too), none without data and the alarm was told — “back to normal” to {phones}, the notification in Home Assistant goes."
+      "message": "Made by Hauflo from the alarm rule “{title}”: every sensor of the rule in normal for {back} s (after “no data” too), none without data and the alarm was told — “back to normal” to {phones}, the notification in Home Assistant goes."
     },
     "alarm_native_back_all": {
       "message": "All sensors are back to normal."
@@ -1445,7 +1498,10 @@
       "message": "Hauflo · Alarms"
     },
     "alarm_native_script_failed": {
-      "message": "The alarm push script didn't load (is scripts.yaml included in configuration.yaml?) — the alarms stay as they were."
+      "message": "configuration.yaml has no “script: !include scripts.yaml” — Home Assistant doesn't load the alarm push script, the alarms stay as they were. Add the line, restart Home Assistant and apply again."
+    },
+    "alarm_native_automation_include": {
+      "message": "configuration.yaml has no “automation: !include automations.yaml” — Home Assistant doesn't load the alarm automations, the alarms stay with the Hauflo agent. Add the line, restart Home Assistant and apply again."
     },
     "alarm_native_f_rule": {
       "message": "Rule"
@@ -1520,7 +1576,7 @@
       "message": "Elevation, m"
     },
     "automations_bad_sensors": {
-      "message": "Pick 1 to {n} different sensors."
+      "message": "Pick 1 to {n} different sensors."
     },
     "automations_bad_state_sensor": {
       "message": "“{entity}” can't be picked: a motion, door, window or opening sensor or a media player is needed."
@@ -1559,7 +1615,7 @@
       "message": "Only one time window in the conditions."
     },
     "automations_bad_times": {
-      "message": "Times: 1 to {n} different ones."
+      "message": "Times: 1 to {n} different ones."
     },
     "automations_bad_alarm_sensor": {
       "message": "Pick a phone's alarm from the list."
@@ -1568,16 +1624,16 @@
       "message": "Pick at least one day."
     },
     "automations_bad_actions": {
-      "message": "Add 1 to {n} actions."
+      "message": "Add 1 to {n} actions."
     },
     "automations_bad_ramps": {
-      "message": "At most {n} wake-up lights in one rule."
+      "message": "At most {n} wake-up lights in one rule."
     },
     "automations_bad_target_empty": {
       "message": "Pick at least one room or device."
     },
     "automations_bad_target_many": {
-      "message": "At most {n} rooms and devices in one action."
+      "message": "At most {n} rooms and devices in one action."
     },
     "automations_bad_target_kinds": {
       "message": "One action takes devices of one kind."
@@ -1610,7 +1666,7 @@
       "message": "Couldn't make the combined sensor — try again."
     },
     "automations_bad_rules_many": {
-      "message": "At most {n} rules."
+      "message": "At most {n} rules."
     },
     "automations_bad_place": {
       "message": "Set the site's location."
@@ -1709,25 +1765,25 @@
       "message": "the alarm of “{phone}”"
     },
     "automations_d_before": {
-      "message": "{d} before {of}"
+      "message": "{d} before {of}"
     },
     "automations_d_after": {
-      "message": "{d} after {of}"
+      "message": "{d} after {of}"
     },
     "automations_d_alarm_iphone": {
       "message": "at the iPhone's alarm"
     },
     "automations_d_min": {
-      "message": "{n} min"
+      "message": "{n} min"
     },
     "automations_d_h": {
-      "message": "{n} h"
+      "message": "{n} h"
     },
     "automations_d_hmin": {
-      "message": "{h} h {m} min"
+      "message": "{h} h {m} min"
     },
     "automations_d_sec": {
-      "message": "{n} s"
+      "message": "{n} s"
     },
     "automations_d_when_value": {
       "message": "when {what} is {op}"
@@ -1829,19 +1885,19 @@
       "message": "“{option}”"
     },
     "automations_d_ramp": {
-      "message": "fade up to {value} % over {d} — {where}"
+      "message": "fade up to {value} % over {d} — {where}"
     },
     "automations_d_repeat": {
       "message": "{act}, repeat {times} every {every}"
     },
     "automations_d_times_one": {
-      "message": "{n} time"
+      "message": "{n} time"
     },
     "automations_d_times_few": {
-      "message": "{n} times"
+      "message": "{n} times"
     },
     "automations_d_times_many": {
-      "message": "{n} times"
+      "message": "{n} times"
     },
     "automations_d_where_kind": {
       "message": "{kind} ({places})"
@@ -1850,16 +1906,16 @@
       "message": "everywhere"
     },
     "automations_d_snapshot": {
-      "message": "{places}; {count} as of saving"
+      "message": "{places}; {count} as of saving"
     },
     "automations_d_devices_one": {
-      "message": "{n} device"
+      "message": "{n} device"
     },
     "automations_d_devices_few": {
-      "message": "{n} devices"
+      "message": "{n} devices"
     },
     "automations_d_devices_many": {
-      "message": "{n} devices"
+      "message": "{n} devices"
     },
     "automations_d_dom_light": {
       "message": "lights"
@@ -1880,25 +1936,25 @@
       "message": "Name: at least one letter or digit."
     },
     "scenes_name_long": {
-      "message": "Name: up to {n} characters."
+      "message": "Name: up to {n} characters."
     },
     "scenes_too_many": {
-      "message": "No more than {n} scenes of your own — delete one you don't need."
+      "message": "No more than {n} scenes of your own — delete one you don't need."
     },
     "scenes_no_scene": {
       "message": "This scene is gone — refresh the page."
     },
     "daylight_skip_full": {
-      "message": "No more than {n} lights and switches marked “Not in scenes in daylight”."
+      "message": "No more than {n} lights and switches marked “Not in scenes in daylight”."
     },
     "presence_lights_or_covers": {
       "message": "Keep at least one: the lights or the blinds."
     },
     "presence_bad_until": {
-      "message": "The end date: from today, at most {n} days ahead."
+      "message": "The end date: from today, at most {n} days ahead."
     },
     "guest_not_issuer": {
-      "message": "Guest links are given by a person who controls the house — ask them."
+      "message": "Guest links are given by a person who controls the site — ask them."
     },
     "guest_not_admin": {
       "message": "A guest login is made by an administrator."
@@ -1910,7 +1966,7 @@
       "message": "These rooms have nothing a guest may control."
     },
     "guest_too_many_links": {
-      "message": "No more than {n} guest links at once — close one first."
+      "message": "No more than {n} guest links at once — close one first."
     },
     "guest_no_link": {
       "message": "This guest link is gone — refresh the page."
@@ -1922,7 +1978,235 @@
       "message": "This page is gone — refresh the list."
     },
     "guest_too_many_logins": {
-      "message": "No more than {n} guests with a login at once — close one first."
+      "message": "No more than {n} guests with a login at once — close one first."
+    },
+    "journal_message": {
+      "message": "{action} — {source}"
+    },
+    "journal_changed": {
+      "message": "{what}: {was} → {now}"
+    },
+    "journal_set": {
+      "message": "{what}: {now}"
+    },
+    "journal_decimal": {
+      "message": "."
+    },
+    "journal_ack": {
+      "message": "Alarm accepted"
+    },
+    "journal_scene": {
+      "message": "Scene activated"
+    },
+    "journal_pressed": {
+      "message": "Pressed"
+    },
+    "journal_f_brightness": {
+      "message": "Brightness"
+    },
+    "journal_f_percentage": {
+      "message": "Speed"
+    },
+    "journal_f_preset_mode": {
+      "message": "Mode"
+    },
+    "journal_f_current_position": {
+      "message": "Position"
+    },
+    "journal_f_current_tilt_position": {
+      "message": "Slat tilt"
+    },
+    "journal_f_temperature": {
+      "message": "Setpoint"
+    },
+    "journal_f_target_temp_low": {
+      "message": "Setpoint (low)"
+    },
+    "journal_f_target_temp_high": {
+      "message": "Setpoint (high)"
+    },
+    "journal_f_fan_mode": {
+      "message": "Fan"
+    },
+    "journal_f_swing_mode": {
+      "message": "Air direction"
+    },
+    "journal_f_humidity": {
+      "message": "Target humidity"
+    },
+    "journal_f_mode": {
+      "message": "Mode"
+    },
+    "journal_f_volume_level": {
+      "message": "Volume"
+    },
+    "journal_f_source": {
+      "message": "Input"
+    },
+    "journal_f_climate_state": {
+      "message": "Mode"
+    },
+    "journal_f_water_heater_state": {
+      "message": "Mode"
+    },
+    "journal_f_select_state": {
+      "message": "Selected"
+    },
+    "journal_f_input_select_state": {
+      "message": "Selected"
+    },
+    "journal_f_number_state": {
+      "message": "Value"
+    },
+    "journal_f_input_number_state": {
+      "message": "Value"
+    },
+    "journal_f_alarm_control_panel_state": {
+      "message": "Security"
+    },
+    "journal_v_on": {
+      "message": "On"
+    },
+    "journal_v_off": {
+      "message": "Off"
+    },
+    "journal_v_open": {
+      "message": "Opened"
+    },
+    "journal_v_closed": {
+      "message": "Closed"
+    },
+    "journal_v_locked": {
+      "message": "Locked"
+    },
+    "journal_v_unlocked": {
+      "message": "Unlocked"
+    },
+    "journal_v_heat": {
+      "message": "Heat"
+    },
+    "journal_v_cool": {
+      "message": "Cool"
+    },
+    "journal_v_auto": {
+      "message": "Auto"
+    },
+    "journal_v_dry": {
+      "message": "Dry"
+    },
+    "journal_v_fan_only": {
+      "message": "Fan only"
+    },
+    "journal_v_heat_cool": {
+      "message": "Heat and cool"
+    },
+    "journal_v_disarmed": {
+      "message": "Disarmed"
+    },
+    "journal_v_armed_home": {
+      "message": "Armed home"
+    },
+    "journal_v_armed_away": {
+      "message": "Armed away"
+    },
+    "journal_v_armed_night": {
+      "message": "Armed night"
+    },
+    "journal_v_armed_vacation": {
+      "message": "Armed vacation"
+    },
+    "journal_v_triggered": {
+      "message": "Triggered"
+    },
+    "journal_v_playing": {
+      "message": "Playing"
+    },
+    "journal_v_paused": {
+      "message": "Paused"
+    },
+    "journal_v_idle": {
+      "message": "Idle"
+    },
+    "journal_v_standby": {
+      "message": "Standby"
+    },
+    "journal_v_eco": {
+      "message": "Eco"
+    },
+    "journal_v_comfort": {
+      "message": "Comfort"
+    },
+    "journal_v_away": {
+      "message": "Away"
+    },
+    "journal_v_home": {
+      "message": "Home"
+    },
+    "journal_v_sleep": {
+      "message": "Sleep"
+    },
+    "journal_v_boost": {
+      "message": "Boost"
+    },
+    "journal_v_none": {
+      "message": "None"
+    },
+    "journal_v_low": {
+      "message": "Low"
+    },
+    "journal_v_medium": {
+      "message": "Medium"
+    },
+    "journal_v_high": {
+      "message": "High"
+    },
+    "journal_s_knx": {
+      "message": "{device} ({address})"
+    },
+    "journal_s_knx_place": {
+      "message": "{device}, {place} ({address})"
+    },
+    "journal_s_knx_unknown": {
+      "message": "device {address}"
+    },
+    "journal_s_device": {
+      "message": "at the device itself"
+    },
+    "journal_s_user": {
+      "message": "a user"
+    },
+    "journal_s_user_named": {
+      "message": "{who}"
+    },
+    "journal_s_service": {
+      "message": "an integration"
+    },
+    "journal_s_service_named": {
+      "message": "{who}"
+    },
+    "journal_s_hauflo": {
+      "message": "Hauflo service"
+    },
+    "journal_s_rule": {
+      "message": "a Hauflo rule"
+    },
+    "journal_s_rule_named": {
+      "message": "Hauflo rule “{who}”"
+    },
+    "journal_s_automation": {
+      "message": "an automation"
+    },
+    "journal_s_automation_named": {
+      "message": "automation “{who}”"
+    },
+    "journal_s_script": {
+      "message": "a script"
+    },
+    "journal_s_script_named": {
+      "message": "script “{who}”"
+    },
+    "journal_s_system": {
+      "message": "the system"
     }
   },
   "selector": {
@@ -1942,6 +2226,7 @@
         "no_outdoor": "No outdoor temperature",
         "coarse_battery": "The battery reports its level in coarse steps",
         "season": "Off-season",
+        "no_data": "No data — no value comes in",
         "no_norm": "No norm of its own — a limit is needed"
       }
     },
@@ -2071,16 +2356,16 @@
         "exec": "What drives it",
         "trigger": "What is switched on",
         "supply": "Supply temperature",
-        "peers": "Similar loops of the house"
+        "peers": "Similar loops"
       }
     },
     "insight_how": {
       "options": {
-        "climate": "While the thermostat wants heat (or cold), I watch how fast the room's temperature moves towards the setpoint. The norm is this room's own speed from its past episodes. If the temperature has hardly moved for much longer than usual, I say so. Paused while a window or door of the room is open, off-season, and when the setpoint changes.",
+        "climate": "While the thermostat wants heat (or cold), I watch how fast the room's temperature moves towards the setpoint. The norm is this room's own speed from its past episodes. If the temperature has hardly moved for much longer than usual, I say so. Paused while a window or door of the room is open, off-season and when the setpoint changes.",
         "stuck": "A temperature or humidity sensor normally changes many times a day. I learn how often this one changes; if it stays at one value far longer than usual, it has probably frozen or lost power.",
         "battery": "I follow the battery level over the days and forecast when it runs out, so it can be replaced in advance.",
         "link": "I follow the radio signal of the device over the days; a steady drop means it will soon drop off.",
-        "host": "I follow the free disk space of the house's server and the age of its last backup.",
+        "host": "I follow the free disk space of the server and the age of its last backup.",
         "slowing": "From each heating (cooling) episode I keep its speed; if recent episodes are clearly slower than this room's usual at a similar outdoor temperature, the heating is losing power (filter, valve, pump).",
         "cycling": "I count how often the equipment starts per hour. The norm is its own usual; far more starts than usual wear it out.",
         "flapping": "I count how often the device goes offline per day. The norm is its own usual.",
@@ -2088,7 +2373,7 @@
         "noeffect": "When the device is on, the reading it drives should change within a set time (for example the floor gets warmer). If it is on and nothing changes, I say so. Paused while a window is open and off-season.",
         "series": "I learn this reading's usual values by time of day and day of week (and season, where it matters) and say when it stays far outside them.",
         "correlation": "After the device switches on, the linked reading should move (consumption appears, CO₂ or humidity falls). I learn by how much it usually moves; if it does not, I say so.",
-        "loops": "I compare this loop with similar loops of the house: speed, time to reach the setpoint, overshoot, starts per day, share of time running. Clearly worse than its peers = worth a look."
+        "loops": "I compare this loop with similar loops: speed, time to reach the setpoint, overshoot, starts per day, share of time running. Clearly worse than its peers = worth a look."
       }
     },
     "intercom_bind": {
@@ -2157,8 +2442,8 @@
     },
     "hauflo_label_text": {
       "options": {
-        "protected": "Opens the house or stops its protection (a lock, a gate, the alarm, a valve): never given to voice or scenes. The Hauflo agent puts this label on and takes it off.",
-        "service": "Service: works in the house, not on the client's screens. The Hauflo agent puts this label on and takes it off.",
+        "protected": "Opens a way in or stops its protection (a lock, a gate, the alarm, a valve): never given to voice or scenes. The Hauflo agent puts this label on and takes it off.",
+        "service": "Service: works, not on the client's screens. The Hauflo agent puts this label on and takes it off.",
         "client": "On the client's panel. The Hauflo agent puts this label on and takes it off."
       }
     }
@@ -2166,7 +2451,7 @@
   "services": {
     "off_in": {
       "name": "Switch off after a time",
-      "description": "Turns a light off after the given minutes (0 cancels). Kept until Home Assistant restarts.",
+      "description": "Turns a light off after the given minutes (0 cancels). Kept until Home Assistant restarts.",
       "fields": {
         "entity_id": {
           "name": "Light",
@@ -2174,7 +2459,7 @@
         },
         "minutes": {
           "name": "Minutes",
-          "description": "Minutes until it is switched off; 0 cancels."
+          "description": "Minutes until it is switched off; 0 cancels."
         }
       }
     },

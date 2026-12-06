@@ -212,8 +212,17 @@
       },
       {
         "id": "hauflo",
+        "path": "/api/hauflo/plan",
+        "methods": [
+          "GET",
+          "POST"
+        ]
+      },
+      {
+        "id": "hauflo",
         "path": "/api/hauflo/sidebar",
         "methods": [
+          "GET",
           "POST"
         ]
       },
@@ -242,6 +251,14 @@
       {
         "id": "hauflo",
         "path": "/api/hauflo/exposure",
+        "methods": [
+          "GET",
+          "POST"
+        ]
+      },
+      {
+        "id": "hauflo",
+        "path": "/api/hauflo/ha_includes",
         "methods": [
           "GET",
           "POST"
@@ -281,6 +298,13 @@
       },
       {
         "id": "hauflo",
+        "path": "/api/hauflo/ownership/sync",
+        "methods": [
+          "POST"
+        ]
+      },
+      {
+        "id": "hauflo",
         "path": "/api/hauflo/season/config",
         "methods": [
           "GET",
@@ -300,6 +324,14 @@
         "path": "/api/hauflo/history",
         "methods": [
           "GET"
+        ]
+      },
+      {
+        "id": "hauflo",
+        "path": "/api/hauflo/actions",
+        "methods": [
+          "GET",
+          "POST"
         ]
       },
       {
@@ -399,6 +431,14 @@
       ],
       [
         "/api/hauflo/insights",
+        "POST"
+      ],
+      [
+        "/api/hauflo/plan",
+        "POST"
+      ],
+      [
+        "/api/hauflo/actions",
         "POST"
       ]
     ],
@@ -513,7 +553,7 @@
         "problem"
       ],
       "max_name": 255,
-      "max_state": 4000,
+      "max_state": 24000,
       "tokens": [
         {
           "re": "\\s+"
@@ -542,6 +582,10 @@
         },
         {
           "re": "states\\.([a-z_]{1,64}\\.[a-z0-9_]{1,200})(?:\\.(?:last_changed|last_reported))?",
+          "entity": 1
+        },
+        {
+          "re": "state_attr\\('(climate\\.[a-z0-9_]{1,200})', 'hvac_action'\\)",
           "entity": 1
         }
       ]

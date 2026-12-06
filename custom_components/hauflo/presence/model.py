@@ -1,15 +1,38 @@
 """Learns the evening light sessions of each room from the recorder history."""
+
 from __future__ import annotations
+
 from bisect import bisect_right
 import datetime as dt
 import math
 import random
 import statistics
 from typing import Any
-from homeassistant.core import State
-from .common import action_of, afternoon, at, cap_end, coalesce, day_min, evening, jitter, lights_per_room, morning, ours_after, p_min, slot, slots, watch_off
 
-def changes(states: list[State], domain: str, dim: bool, pos: bool, start: dt.datetime) -> list[tuple[dt.datetime, str, int | None]]:
+from homeassistant.core import State
+
+from .common import (
+    action_of,
+    afternoon,
+    at,
+    cap_end,
+    coalesce,
+    day_min,
+    evening,
+    jitter,
+    lights_per_room,
+    morning,
+    ours_after,
+    p_min,
+    slot,
+    slots,
+    watch_off,
+)
+
+
+def changes(
+    states: list[State], domain: str, dim: bool, pos: bool, start: dt.datetime
+) -> list[tuple[dt.datetime, str, int | None]]:
     """The real changes after `start` (the state before it is where they start from), a burst of them one change."""
     base: tuple[str, int | None] | None = None
     raw: list[tuple[dt.datetime, str, int | None]] = []
@@ -39,15 +62,20 @@ def changes(states: list[State], domain: str, dim: bool, pos: bool, start: dt.da
             prev = (c[1], c[2])
     return out
 
+
 def on_intervals(states: list[State], end: dt.datetime) -> list[tuple[dt.datetime, dt.datetime, int | None]]:
     """When a light was on (from, to, brightness % when it came on)."""
     out: list[tuple[dt.datetime, dt.datetime, int | None]] = []
     since: dt.datetime | None = None
     bright: int | None = None
     for st in sorted(states, key=lambda s: s.last_updated):
-        if st.state == 'on':
-            b = st.attributes.get('brightness')
-            pct = max(1, min(100, round(b * 100 / 255))) if isinstance(b, (int, float)) and (not isinstance(b, bool)) and (b > 0) else None
+        if st.state == "on":
+            b = st.attributes.get("brightness")
+            pct = (
+                max(1, min(100, round(b * 100 / 255)))
+                if isinstance(b, (int, float)) and (not isinstance(b, bool)) and (b > 0)
+                else None
+            )
             if since is None:
                 since, bright = (st.last_updated, pct)
             elif bright is None:
@@ -59,7 +87,9 @@ def on_intervals(states: list[State], end: dt.datetime) -> list[tuple[dt.datetim
         out.append((since, end, bright))
     return out
 
+
 def drop_ours(history: dict[str, list[State]], ours: list[Any]) -> dict[str, list[State]]:
+    """The simulation's own changes, removed from what it learns from."""
     sent: dict[str, list[float]] = {}
     for item in ours:
         if isinstance(item, (list, tuple)) and len(item) == 2 and isinstance(item[1], (int, float)):
@@ -71,7 +101,7 @@ def drop_ours(history: dict[str, list[State]], ours: list[Any]) -> dict[str, lis
             out[eid] = states
             continue
         keep: list[State] = []
-        light = eid.startswith('light.')
+        light = eid.startswith("light.")
         mine: list[State] = []
         for st in sorted(states, key=lambda s: s.last_updated):
             ts = st.last_updated.timestamp()
@@ -79,9 +109,9 @@ def drop_ours(history: dict[str, list[State]], ours: list[Any]) -> dict[str, lis
             if i < 0 or ts > times[i] + ours_after():
                 keep.append(st)
                 continue
-            if light and st.state == 'off':
+            if light and st.state == "off":
                 j = len(keep)
-                while j and keep[j - 1].state != 'off':
+                while j and keep[j - 1].state != "off":
                     j -= 1
                 if j < len(keep):
                     if _bus_again(keep[j], keep[j - 1] if j else None, mine):
@@ -92,18 +122,26 @@ def drop_ours(history: dict[str, list[State]], ours: list[Any]) -> dict[str, lis
         out[eid] = keep
     return out
 
+
 def _bus_again(first_on: State, off: State | None, mine: list[State]) -> bool:
     t = first_on.last_updated
     last = next((m for m in reversed(mine) if m.last_updated <= t), None)
-    if last is None or last.state == 'off':
+    if last is None or last.state == "off":
         return False
     if off is None or off.last_updated < last.last_updated:
         return True
     return (t - off.last_updated).total_seconds() < watch_off()
 
-def build_model(history: dict[str, list[State]], info: dict[str, dict[str, Any]], rooms: dict[str, tuple[str, str]], start: dt.datetime, end: dt.datetime) -> dict[str, Any]:
+
+def build_model(
+    history: dict[str, list[State]],
+    info: dict[str, dict[str, Any]],
+    rooms: dict[str, tuple[str, str]],
+    start: dt.datetime,
+    end: dt.datetime,
+) -> dict[str, Any]:
     """History of [start, end) → what the family's days look like."""
-    firsts = [min((s.last_updated for s in v)) for k, v in history.items() if v and k in info]
+    firsts = [min(s.last_updated for s in v) for k, v in history.items() if v and k in info]
     data_start = max(start, min(firsts)) if firsts else end
     d0, m0 = day_min(data_start)
     first = d0 if m0 == 0 else d0 + dt.timedelta(days=1)
@@ -119,24 +157,34 @@ def build_model(history: dict[str, list[State]], info: dict[str, dict[str, Any]]
         ka = math.ceil((a - grid0).total_seconds() / (slot() * 60) - 0.5)
         kb = math.floor((b - grid0).total_seconds() / (slot() * 60) - 0.5)
         return range(max(ka, 0), min(kb, n * slots() - 1) + 1)
+
     ev = range(evening()[0] // slot(), evening()[1] // slot())
     lights: dict[str, dict[str, Any]] = {}
     room_slots: dict[str, set[int]] = {}
     for eid, meta in info.items():
-        if meta['domain'] != 'light':
+        if meta["domain"] != "light":
             continue
         marks: set[int] = set()
         bright: list[int] = []
         for a, b, pct in on_intervals(history.get(eid, []), end):
             marks.update(slots_of(a, b))
-            if pct is not None and meta['dim'] and (evening()[0] - 60 <= day_min(a)[1] < evening()[1]):
+            if pct is not None and meta["dim"] and (evening()[0] - 60 <= day_min(a)[1] < evening()[1]):
                 bright.append(pct)
         wd, we = ([0] * slots(), [0] * slots())
         for k in marks:
             (we if weekend[k // slots()] else wd)[k % slots()] += 1
         key = rooms.get(eid, (eid, eid))[0]
         room_slots.setdefault(key, set()).update(marks)
-        lights[eid] = {'room': key, 'wd': [c / n_wd if n_wd else 0.0 for c in wd], 'we': [c / n_we if n_we else 0.0 for c in we], 'all': [(a + b) / n if n else 0.0 for a, b in zip(wd, we, strict=True)], 'n': {'wd': n_wd, 'we': n_we}, 'evening': sum((1 for k in marks if k % slots() in ev)), 'dim': meta['dim'], 'bright': int(statistics.median(bright)) if bright else None}
+        lights[eid] = {
+            "room": key,
+            "wd": [c / n_wd if n_wd else 0.0 for c in wd],
+            "we": [c / n_we if n_we else 0.0 for c in we],
+            "all": [(a + b) / n if n else 0.0 for a, b in zip(wd, we, strict=True)],
+            "n": {"wd": n_wd, "we": n_we},
+            "evening": sum(1 for k in marks if k % slots() in ev),
+            "dim": meta["dim"],
+            "bright": int(statistics.median(bright)) if bright else None,
+        }
     evenings: set[int] = set()
     last_light: dict[int, int] = {}
     room_out: dict[str, dict[str, Any]] = {}
@@ -145,7 +193,9 @@ def build_model(history: dict[str, list[State]], info: dict[str, dict[str, Any]]
             if k % slots() in ev:
                 evenings.add(k // slots())
             if k % slots() >= ev.start:
-                last_light[k // slots()] = max(last_light.get(k // slots(), 0), min(cap_end(), (k % slots() + 1) * slot()))
+                last_light[k // slots()] = max(
+                    last_light.get(k // slots(), 0), min(cap_end(), (k % slots() + 1) * slot())
+                )
         durations: list[int] = []
         run_ev = 0
         prev: int | None = None
@@ -159,42 +209,59 @@ def build_model(history: dict[str, list[State]], info: dict[str, dict[str, Any]]
             prev = k
         if run_ev:
             durations.append(run_ev * slot())
-        mine = sorted((e for e, x in lights.items() if x['room'] == key), key=lambda e: -lights[e]['evening'])
+        mine = sorted((e for e, x in lights.items() if x["room"] == key), key=lambda e: -lights[e]["evening"])
         name = next((rooms[e][1] for e in mine if e in rooms), mine[0] if mine else key)
-        room_out[key] = {'name': name, 'lights': mine, 'durations': durations, 'weight': sum((1 for k in marks if k % slots() in ev)) / n if n else 0.0, 'total': len(marks) * slot()}
+        room_out[key] = {
+            "name": name,
+            "lights": mine,
+            "durations": durations,
+            "weight": sum(1 for k in marks if k % slots() in ev) / n if n else 0.0,
+            "total": len(marks) * slot(),
+        }
     covers: dict[str, dict[str, Any]] = {}
     for eid, meta in info.items():
-        if meta['domain'] != 'cover':
+        if meta["domain"] != "cover":
             continue
         opens: list[float] = []
         closes: list[float] = []
         positions: list[int] = []
-        for t, do, value in changes(history.get(eid, []), 'cover', False, meta['pos'], start):
+        for t, do, value in changes(history.get(eid, []), "cover", False, meta["pos"], start):
             m = day_min(t)[1]
-            opening = do == 'open' or (do == 'position' and (value or 0) > 50)
+            opening = do == "open" or (do == "position" and (value or 0) > 50)
             if opening and morning()[0] <= m < morning()[1]:
                 opens.append(m)
             elif not opening and afternoon()[0] <= m < afternoon()[1]:
                 closes.append(m)
-                if do == 'position':
+                if do == "position":
                     positions.append(int(value or 0))
-        covers[eid] = {'room': rooms.get(eid, (eid, eid))[0], 'open': opens, 'close': closes, 'positions': positions}
-    return {'days': n, 'evenings': len(evenings), 'last_light': sorted(last_light.values()), 'lights': lights, 'rooms': room_out, 'covers': covers}
+        covers[eid] = {"room": rooms.get(eid, (eid, eid))[0], "open": opens, "close": closes, "positions": positions}
+    return {
+        "days": n,
+        "evenings": len(evenings),
+        "last_light": sorted(last_light.values()),
+        "lights": lights,
+        "rooms": room_out,
+        "covers": covers,
+    }
+
 
 def _profile(light: dict[str, Any], weekend: bool) -> list[float]:
-    kind = 'we' if weekend else 'wd'
-    return light[kind] if light['n'][kind] >= 2 else light['all']
+    kind = "we" if weekend else "wd"
+    return light[kind] if light["n"][kind] >= 2 else light["all"]
 
-def learned_sessions(model: dict[str, Any], day: dt.date, dark: float, end: float, rng: random.Random) -> list[dict[str, Any]]:
+
+def learned_sessions(
+    model: dict[str, Any], day: dt.date, dark: float, end: float, rng: random.Random
+) -> list[dict[str, Any]]:
     """Where and when the rooms are lit tonight: drawn from each room's profile, never a copy of one day."""
     weekend = day.weekday() >= 5
     out: list[dict[str, Any]] = []
     s0, s1 = (math.ceil(dark / slot()), math.ceil(min(end, cap_end()) / slot()))
-    for key, room in model['rooms'].items():
-        lights = [e for e in room['lights'] if model['lights'][e]['evening'] > 0][:lights_per_room()]
+    for key, room in model["rooms"].items():
+        lights = [e for e in room["lights"] if model["lights"][e]["evening"] > 0][: lights_per_room()]
         if not lights:
             continue
-        prof = [max((_profile(model['lights'][e], weekend)[s] for e in lights)) for s in range(slots())]
+        prof = [max(_profile(model["lights"][e], weekend)[s] for e in lights) for s in range(slots())]
         runs: list[tuple[int, int]] = []
         a = None
         for s in range(s0, s1 + 1):
@@ -207,9 +274,18 @@ def learned_sessions(model: dict[str, Any], day: dt.date, dark: float, end: floa
             if rng.random() >= max(prof[a:b]):
                 continue
             frm = max(dark, a * slot() + rng.uniform(-jitter(), jitter()))
-            durs = room['durations'] or [(b - a) * slot()]
+            durs = room["durations"] or [(b - a) * slot()]
             length = max(slot(), rng.choice(durs) + rng.uniform(-jitter(), jitter()))
             to = min(frm + length, b * slot() + 2 * jitter(), cap_end())
             if to - frm >= slot():
-                out.append({'room': key, 'name': room['name'], 'lights': lights, 'from': frm, 'to': to, 'weight': room['weight']})
+                out.append(
+                    {
+                        "room": key,
+                        "name": room["name"],
+                        "lights": lights,
+                        "from": frm,
+                        "to": to,
+                        "weight": room["weight"],
+                    }
+                )
     return out

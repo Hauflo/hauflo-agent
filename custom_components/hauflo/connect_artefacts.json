@@ -1,0 +1,42 @@
+{
+  "items": [
+    {
+      "id": "labels",
+      "count": 5
+    },
+    {
+      "id": "dashboard_resources",
+      "count": 2
+    },
+    {
+      "id": "device",
+      "count": 1
+    },
+    {
+      "id": "entities",
+      "count": 9,
+      "later": [
+        "rule",
+        "derived_value",
+        "combination",
+        "intercom_door"
+      ]
+    },
+    {
+      "id": "sidebar_panel",
+      "count": 1
+    },
+    {
+      "id": "themes",
+      "count": 3
+    },
+    {
+      "id": "system_user",
+      "count": 1
+    },
+    {
+      "id": "voice_sentences",
+      "count": 1
+    }
+  ]
+}

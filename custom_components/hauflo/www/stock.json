@@ -156,7 +156,9 @@
     "domains": [
       "lock",
       "alarm_control_panel",
-      "valve"
+      "valve",
+      "siren",
+      "camera"
     ],
     "cover_classes": [
       "garage",

@@ -1,18 +1,24 @@
 """The rules engine: store, start and stop."""
+
 from __future__ import annotations
+
 from collections import deque
 from collections.abc import Callable
 import contextlib
 import datetime as dt
 import logging
 from typing import TYPE_CHECKING, Any
+
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.start import async_at_started
-from .. import derived as dv, quiet
-from ..const import async_entity_names, site_ru
+
+from .. import derived as dv, quiet, site_lang
+from ..const import async_entity_names
 from ..derived import Invalid
+from ..listen import listen_bus
 from ..storage import HaufloStore
+from ..tasks import spawn
 from .answer import blank
 from .api import RulesApiMixin
 from .bus import RulesBusMixin, clean_bus_reads
@@ -21,24 +27,52 @@ from .const import AT, IS, STORE_KEY
 from .entities import RulesEntitiesMixin, derived_entity_id
 from .evaluate import RulesEvaluateMixin
 from .hold import RulesHoldMixin
+from .lifecycle import RulesLifecycleMixin
 from .preview import RulesPreviewMixin
 from .run import RulesRunMixin
 from .schedule import RulesScheduleMixin
 from .spec import C
 from .suggest import RulesSuggestMixin
 from .text import RulesTextMixin, Texts
+
 if TYPE_CHECKING:
     from .entities import DerivedSensor, RuleActive, RuleSwitch
 _LOGGER = logging.getLogger(__name__)
 
-class Rules(RulesScheduleMixin, RulesBusMixin, RulesEvaluateMixin, RulesSuggestMixin, RulesRunMixin, RulesHoldMixin, RulesTextMixin, RulesApiMixin, RulesPreviewMixin, RulesEntitiesMixin, Texts):
+
+class Rules(
+    RulesScheduleMixin,
+    RulesBusMixin,
+    RulesEvaluateMixin,
+    RulesSuggestMixin,
+    RulesLifecycleMixin,
+    RulesRunMixin,
+    RulesHoldMixin,
+    RulesTextMixin,
+    RulesApiMixin,
+    RulesPreviewMixin,
+    RulesEntitiesMixin,
+    Texts,
+):
     """Every value rule and derived value of the house (one per loaded entry)."""
 
-    def __init__(self, hass: HomeAssistant, owns: Callable[[str], bool], own_raw: Callable[[str], bool], season: Callable[[], str] | None=None, tell: Callable[..., Any] | None=None, *, season_now: Callable[[], str | None] | None=None, season_set: Callable[[str, str | None], Any] | None=None, ask: Callable[..., Any] | None=None, notify_of: Callable[[], Any] | None=None) -> None:
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        owns: Callable[[str], bool],
+        own_raw: Callable[[str], bool],
+        season: Callable[[], str] | None = None,
+        tell: Callable[..., Any] | None = None,
+        *,
+        season_now: Callable[[], str | None] | None = None,
+        season_set: Callable[[str, str | None], Any] | None = None,
+        ask: Callable[..., Any] | None = None,
+        notify_of: Callable[[], Any] | None = None,
+    ) -> None:
         self.hass = hass
         self.notify_of = notify_of or (lambda: None)
         self.owns, self.own_raw = (owns, own_raw)
-        self.season = season or (lambda: 'winter')
+        self.season = season or (lambda: "winter")
         self.tell = tell
         self.season_now = season_now or (lambda: None)
         self.season_set = season_set
@@ -50,6 +84,7 @@ class Rules(RulesScheduleMixin, RulesBusMixin, RulesEvaluateMixin, RulesSuggestM
         self._sug_sent: dict[str, list[float]] = {}
         self.store = HaufloStore(hass, STORE_KEY)
         self.rules: dict[str, dict[str, Any]] = {}
+        self.ideas: dict[str, Any] = {"on": False}
         self.quiet = quiet.default()
         self.derived_cfg: dict[str, dict[str, Any]] = {}
         self.derived: dict[str, dv.Derived] = {}
@@ -70,7 +105,7 @@ class Rules(RulesScheduleMixin, RulesBusMixin, RulesEvaluateMixin, RulesSuggestM
         self.binaries: dict[str, RuleActive] = {}
         self.switches: dict[str, RuleSwitch] = {}
         self.sensors: dict[str, DerivedSensor] = {}
-        self._ctx: deque[str] = deque(maxlen=int(C('engine', 'contexts')))
+        self._ctx: deque[str] = deque(maxlen=int(C("engine", "contexts")))
         self._sent: dict[str, tuple[float, Any]] = {}
         self._bus: deque[float] = deque()
         self._warned: dict[str, float] = {}
@@ -81,14 +116,14 @@ class Rules(RulesScheduleMixin, RulesBusMixin, RulesEvaluateMixin, RulesSuggestM
         self.bus_reads: list[dict[str, Any]] = []
         self._br_index: dict[int, list[str]] = {}
         self._br_timers: dict[str, tuple[CALLBACK_TYPE, float]] = {}
-        self._br_log: deque[dict[str, Any]] = deque(maxlen=int(C('bus_reads', 'log_size')))
+        self._br_log: deque[dict[str, Any]] = deque(maxlen=int(C("bus_reads", "log_size")))
         self._br_sent: deque[tuple[float, int]] = deque()
         self._unsub_br: CALLBACK_TYPE | None = None
 
     @property
     def ru(self) -> bool:
-        """The house's one language (const.site_ru): the project's, else HA's — as the alarms' pushes say it."""
-        return site_ru(self.hass.config.language, getattr(self.notify_of(), 'config', None))
+        """The house's one language (site_lang): the project's, else HA's — as the alarms' pushes say it."""
+        return site_lang.is_ru(self.hass, getattr(self.notify_of(), "config", None))
 
     async def async_texts(self) -> None:
         await super().async_texts()
@@ -96,37 +131,59 @@ class Rules(RulesScheduleMixin, RulesBusMixin, RulesEvaluateMixin, RulesSuggestM
 
     async def async_load(self) -> None:
         data = await self.store.async_load() or {}
-        for raw in data.get('derived') or []:
+        for raw in data.get("derived") or []:
             try:
                 d = dv.clean(raw)
             except Invalid:
                 continue
-            self.derived_cfg[d['id']] = d
-        for raw in data.get('rules') or []:
-            if isinstance(raw, dict) and isinstance(raw.get('id'), str) and (isinstance(raw.get('input'), dict) or (raw.get('when') == AT and isinstance(raw.get('at'), dict))):
-                self.rules[raw['id']] = raw
-        for rid, st in (data.get('state') or {}).items():
+            self.derived_cfg[d["id"]] = d
+        for raw in data.get("rules") or []:
+            if (
+                isinstance(raw, dict)
+                and isinstance(raw.get("id"), str)
+                and (isinstance(raw.get("input"), dict) or (raw.get("when") == AT and isinstance(raw.get("at"), dict)))
+            ):
+                self.rules[raw["id"]] = raw
+        for rid, st in (data.get("state") or {}).items():
             if rid in self.rules and isinstance(st, dict):
                 self.state[rid] = {**blank(), **st}
-        if isinstance(data.get('quiet'), dict):
+        if isinstance(data.get("ideas"), dict):
+            self.ideas = {"on": data["ideas"].get("on") is True}
+        if isinstance(data.get("quiet"), dict):
             with contextlib.suppress(Invalid):
-                self.quiet = quiet.clean(data['quiet'], quiet.default())
-        self.writes = {k: [float(t) for t in v] for k, v in (data.get('writes') or {}).items() if isinstance(v, list)}
-        self.climate_at = {k: float(v) for k, v in (data.get('climate_at') or {}).items()}
-        self.switched = {k: float(v) for k, v in (data.get('switched') or {}).items() if isinstance(v, (int, float))}
-        self.todo = [t for t in data.get('todo') or [] if isinstance(t, dict) and t.get('rule') in self.rules]
-        self.pulses = {k: v for k, v in (data.get('pulses') or {}).items() if isinstance(v, dict) and isinstance(v.get('until'), (int, float))}
+                self.quiet = quiet.clean(data["quiet"], quiet.default())
+        self.writes = {k: [float(t) for t in v] for k, v in (data.get("writes") or {}).items() if isinstance(v, list)}
+        self.climate_at = {k: float(v) for k, v in (data.get("climate_at") or {}).items()}
+        self.switched = {k: float(v) for k, v in (data.get("switched") or {}).items() if isinstance(v, (int, float))}
+        self.todo = [t for t in data.get("todo") or [] if isinstance(t, dict) and t.get("rule") in self.rules]
+        self.pulses = {
+            k: v
+            for k, v in (data.get("pulses") or {}).items()
+            if isinstance(v, dict) and isinstance(v.get("until"), (int, float))
+        }
         try:
-            self._br_set(clean_bus_reads(data.get('bus_reads') or []))
+            self._br_set(clean_bus_reads(data.get("bus_reads") or []))
         except Invalid:
-            _LOGGER.warning('hauflo: stored bus reads dropped (out of the canon)')
+            _LOGGER.warning("hauflo: stored bus reads dropped (out of the canon)")
         self._make_derived()
 
     def data(self) -> dict[str, Any]:
-        return {'rules': list(self.rules.values()), 'derived': list(self.derived_cfg.values()), 'state': self.state, 'quiet': self.quiet, 'writes': self.writes, 'climate_at': self.climate_at, 'switched': self.switched, 'todo': self.todo, 'bus_reads': self.bus_reads, 'pulses': self.pulses}
+        return {
+            "rules": list(self.rules.values()),
+            "derived": list(self.derived_cfg.values()),
+            "state": self.state,
+            "quiet": self.quiet,
+            "ideas": self.ideas,
+            "writes": self.writes,
+            "climate_at": self.climate_at,
+            "switched": self.switched,
+            "todo": self.todo,
+            "bus_reads": self.bus_reads,
+            "pulses": self.pulses,
+        }
 
     def _save_soon(self) -> None:
-        self.store.async_delay_save(self.data, C('engine', 'save_delay_s'))
+        self.store.async_delay_save(self.data, C("engine", "save_delay_s"))
 
     async def _save(self) -> None:
         await self.store.async_save(self.data())
@@ -136,12 +193,20 @@ class Rules(RulesScheduleMixin, RulesBusMixin, RulesEvaluateMixin, RulesSuggestM
 
     def reads(self, rule: dict[str, Any]) -> set[tuple[str, str | None]]:
         """(entity, attribute) a rule's decision reads, derived values unfolded to their sources."""
-        out = {(rule['input']['entity_id'], rule['input'].get('attribute'))} if 'input' in rule else set()
-        for c in rule['only_if']:
-            if 'entity_id' in c:
-                out.add((c['entity_id'], c.get('attribute') if IS in c else c.get('attribute') or ('hvac_action' if c['type'] == 'heating' else dv.default_attribute(c['entity_id']))))
-        if rule.get('interlock'):
-            out.add((rule['interlock'], None))
+        out = {(rule["input"]["entity_id"], rule["input"].get("attribute"))} if "input" in rule else set()
+        for c in rule["only_if"]:
+            if "entity_id" in c:
+                out.add(
+                    (
+                        c["entity_id"],
+                        c.get("attribute")
+                        if IS in c
+                        else c.get("attribute")
+                        or ("hvac_action" if c["type"] == "heating" else dv.default_attribute(c["entity_id"])),
+                    )
+                )
+        if rule.get("interlock"):
+            out.add((rule["interlock"], None))
         for eid, _ in list(out):
             for src in self.derived_sources(eid):
                 e, a = dv.split_source(src)
@@ -150,8 +215,8 @@ class Rules(RulesScheduleMixin, RulesBusMixin, RulesEvaluateMixin, RulesSuggestM
 
     def cloud_hidden(self, rule: dict[str, Any]) -> str | None:
         """The first thing a rule reads that the tunnel may not (or None)."""
-        if any((c['type'] == 'presence' for c in rule['only_if'])):
-            return next(iter(sorted(self.hass.states.async_entity_ids('person'))), 'person')
+        if any(c["type"] == "presence" for c in rule["only_if"]):
+            return next(iter(sorted(self.hass.states.async_entity_ids("person"))), "person")
         return next((eid for eid, attr in sorted(self.reads(rule), key=str) if not self.cloud_reads(eid, attr)), None)
 
     def cloud_hidden_entities(self) -> set[str]:
@@ -161,14 +226,16 @@ class Rules(RulesScheduleMixin, RulesBusMixin, RulesEvaluateMixin, RulesSuggestM
             if self.cloud_hidden(rule) is not None and (b := self.binaries.get(rid)) is not None and b.entity_id:
                 out.add(b.entity_id)
         for did, cfg in self.derived_cfg.items():
-            if any((not self.cloud_reads(e, a or dv.default_attribute(e)) for e, a in map(dv.split_source, cfg['sources']))):
+            if any(
+                (not self.cloud_reads(e, a or dv.default_attribute(e)) for e, a in map(dv.split_source, cfg["sources"]))
+            ):
                 ent = self.sensors.get(did)
                 out.add(ent.entity_id if ent is not None and ent.entity_id else derived_entity_id(cfg))
         return out
 
     def _cloud_check(self, rule: dict[str, Any]) -> None:
         if (eid := self.cloud_hidden(rule)) is not None:
-            raise Invalid('not_allowed', 'rules_private_input', entity=eid)
+            raise Invalid("not_allowed", "rules_private_input", entity=eid)
 
     def st(self, rid: str) -> dict[str, Any]:
         return self.state.setdefault(rid, blank())
@@ -178,23 +245,34 @@ class Rules(RulesScheduleMixin, RulesBusMixin, RulesEvaluateMixin, RulesSuggestM
         self.sync_entities()
         self._listen()
         self._bus_listen()
-        self._unsub_tick = async_track_time_interval(self.hass, self._tick, dt.timedelta(seconds=C('engine', 'tick_s')), name='hauflo rules')
-        self._unsub_action = self.hass.bus.async_listen('mobile_app_notification_action', self._on_action)
+        self._unsub_tick = async_track_time_interval(
+            self.hass, self._tick, dt.timedelta(seconds=C("engine", "tick_s")), name="hauflo rules"
+        )
+        self._unsub_action = listen_bus(self.hass, "mobile_app_notification_action", self._on_action)
 
         @callback
         def _up(_hass: HomeAssistant) -> None:
-            self.hass.async_create_task(self._start_all(), 'hauflo rules start')
+            spawn(self.hass, self._start_all(), "hauflo rules start")
+
         async_at_started(self.hass, _up)
 
     async def _start_all(self) -> None:
         await self._pulses_due(start=True)
-        for rid in [r for r, x in self.rules.items() if x.get('window')]:
-            await self.window_refresh(rid, 'start')
-        await self.async_evaluate_all('start')
+        for rid in [r for r, x in self.rules.items() if x.get("window")]:
+            await self.window_refresh(rid, "start")
+        await self.async_evaluate_all("start")
 
     @callback
     def async_stop(self) -> None:
-        for u in [*self._unsubs, *self._timers.values(), *self._win_timers.values(), *self._pulse_timers.values(), *(u for us in self._repeat_timers.values() for u in us), *([self._unsub_tick] if self._unsub_tick else []), *([self._unsub_action] if self._unsub_action else [])]:
+        for u in [
+            *self._unsubs,
+            *self._timers.values(),
+            *self._win_timers.values(),
+            *self._pulse_timers.values(),
+            *(u for us in self._repeat_timers.values() for u in us),
+            *([self._unsub_tick] if self._unsub_tick else []),
+            *([self._unsub_action] if self._unsub_action else []),
+        ]:
             u()
         self._unsubs.clear()
         self._timers.clear()

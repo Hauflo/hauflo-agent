@@ -1,16 +1,39 @@
 """The merge of one dashboard: the new tree, the edits kept and what was lost."""
+
 from __future__ import annotations
+
 from collections import Counter
 from collections.abc import Callable
 import json
 import logging
 from typing import Any
+
 from .const import DEAD_LINK, ID, LAYOUT, NONE, ROOT
 from .merge_build import MergeBuildMixin
 from .merge_local import MergeLocalMixin
-from .tree import Index, card_entity, child_level_of, cloud, count_cards, hid, holds, inner_of, kids_key, kids_of, leaves, own_of, rekey, strip_ids, title_of, view_of, ways_of
+from .tree import (
+    Index,
+    card_entity,
+    child_level_of,
+    cloud,
+    count_cards,
+    hid,
+    holds,
+    inner_of,
+    kids_key,
+    kids_of,
+    leaves,
+    own_of,
+    rekey,
+    strip_ids,
+    title_of,
+    view_of,
+    ways_of,
+)
 from .twins import stack
+
 _LOGGER = logging.getLogger(__name__)
+
 
 class Dead:
     """What `drop_dead` took out: the `removed` items, the prints of the integrator's items gone or changed with them (no loss to the guard), the Hauflo ids among them, the Hauflo pages they were on, the labels of the kept items gone."""
@@ -22,20 +45,24 @@ class Dead:
         self.on: list[str] = []
         self.labels: list[dict[str, Any]] = []
 
-def drop_dead(cfg: Any, url_path: str, mine: Callable[[dict[str, Any]], bool], labels: dict[int, dict[str, Any]] | None=None) -> Dead | None:
+
+def drop_dead(
+    cfg: Any, url_path: str, mine: Callable[[dict[str, Any]], bool], labels: dict[int, dict[str, Any]] | None = None
+) -> Dead | None:
+    """`cfg` (changed in place) without the integrator's tiles that open a page of this dashboard it no longer has."""
     views = [v for v in kids_of(cfg, 0) if isinstance(v, dict)] if isinstance(cfg, dict) else []
     if not views:
         return None
-    paths = {v['path'] for v in views if isinstance(v.get('path'), str) and v['path']}
+    paths = {v["path"] for v in views if isinstance(v.get("path"), str) and v["path"]}
     out = Dead()
     used: set[str] = set()
 
     def gone(card: dict[str, Any]) -> str | None:
         ways = ways_of(card)
         pages = [view_of(w, url_path) for w in ways]
-        if not ways or any((p is None for p in pages)):
+        if not ways or any(p is None for p in pages):
             return None
-        if any((p in paths or (p.isdigit() and int(p) < len(views)) for p in pages if p is not None)):
+        if any(p in paths or (p.isdigit() and int(p) < len(views)) for p in pages if p is not None):
             return None
         return pages[0]
 
@@ -44,22 +71,22 @@ def drop_dead(cfg: Any, url_path: str, mine: Callable[[dict[str, Any]], bool], l
         label = (labels or {}).get(id(card))
         if label is not None:
             out.labels.append(label)
-        h = label.get('id') if label is not None and label.get('dropped') else None
+        h = label.get("id") if label is not None and label.get("dropped") else None
         if h:
             out.ids.add(h)
         else:
-            h, k = (f'~dead/{to}', 2)
+            h, k = (f"~dead/{to}", 2)
             while h in used:
-                h, k = (f'~dead/{to}#{k}', k + 1)
+                h, k = (f"~dead/{to}#{k}", k + 1)
         used.add(h)
-        item: dict[str, Any] = {'id': h, 'kind': 'card'}
-        if isinstance(card.get('type'), str):
-            item['type'] = card['type'][:60]
-        if (t := title_of(card, 3)):
-            item['title'] = t
-        if (w := title_of(view, 1)):
-            item['where'] = w
-        out.removed.append({**item, 'reason': DEAD_LINK, 'to': to[:128]})
+        item: dict[str, Any] = {"id": h, "kind": "card"}
+        if isinstance(card.get("type"), str):
+            item["type"] = card["type"][:60]
+        if t := title_of(card, 3):
+            item["title"] = t
+        if w := title_of(view, 1):
+            item["where"] = w
+        out.removed.append({**item, "reason": DEAD_LINK, "to": to[:128]})
         if (vh := hid(view)) is not None:
             out.on.append(vh)
 
@@ -73,7 +100,7 @@ def drop_dead(cfg: Any, url_path: str, mine: Callable[[dict[str, Any]], bool], l
             if his and (to := gone(c)) is not None:
                 drop(c, to, view)
                 continue
-            inner = stack(c) if his or c.get('type') == LAYOUT else None
+            inner = stack(c) if his or c.get("type") == LAYOUT else None
             if inner:
                 before = Merge.fingerprint(c, 3)
                 left = cards(inner, view)
@@ -82,32 +109,42 @@ def drop_dead(cfg: Any, url_path: str, mine: Callable[[dict[str, Any]], bool], l
                         out.prints[before] += 1
                         if not left:
                             continue
-                    c['cards'] = left
+                    c["cards"] = left
             kept.append(c)
         return kept
+
     for v in views:
-        if kids_key(v, 1) == 'cards':
-            if isinstance(v.get('cards'), list):
-                v['cards'] = cards(v['cards'], v)
+        if kids_key(v, 1) == "cards":
+            if isinstance(v.get("cards"), list):
+                v["cards"] = cards(v["cards"], v)
             continue
-        if not isinstance(v.get('sections'), list):
+        if not isinstance(v.get("sections"), list):
             continue
         secs: list[Any] = []
-        for s in v['sections']:
-            if isinstance(s, dict) and isinstance(s.get('cards'), list) and s['cards']:
+        for s in v["sections"]:
+            if isinstance(s, dict) and isinstance(s.get("cards"), list) and s["cards"]:
                 before = Merge.fingerprint(s, 2)
-                s['cards'] = cards(s['cards'], v)
-                if not s['cards'] and mine(s):
+                s["cards"] = cards(s["cards"], v)
+                if not s["cards"] and mine(s):
                     out.prints[before] += 1
                     continue
             secs.append(s)
-        v['sections'] = secs
+        v["sections"] = secs
     return out
 
-class Merge(MergeBuildMixin, MergeLocalMixin):
 
-    def __init__(self, new: dict[str, Any], current: Any, base: dict[str, Any], take: Any=(), restore: Any=(), skip: Any=(), url_path: str | None=None) -> None:
-        self.new, self.current, self.base = (new, current if isinstance(current, dict) else {'views': []}, base)
+class Merge(MergeBuildMixin, MergeLocalMixin):
+    def __init__(
+        self,
+        new: dict[str, Any],
+        current: Any,
+        base: dict[str, Any],
+        take: Any = (),
+        restore: Any = (),
+        skip: Any = (),
+        url_path: str | None = None,
+    ) -> None:
+        self.new, self.current, self.base = (new, current if isinstance(current, dict) else {"views": []}, base)
         self.skip: set[str] = set(skip)
         self.B = Index(base)
         self.new = rekey(new, base)
@@ -162,18 +199,19 @@ class Merge(MergeBuildMixin, MergeLocalMixin):
 
         def marks(node: dict[str, Any]) -> set[tuple[str, str]]:
             out = set()
-            if isinstance(node.get('path'), str) and node.get('path'):
-                out.add(('path', node['path']))
+            if isinstance(node.get("path"), str) and node.get("path"):
+                out.add(("path", node["path"]))
             if lvl == 3 and (e := card_entity(node)):
-                out.add(('entity', e))
-            if (t := title_of(node, lvl)):
-                out.add(('title', t))
+                out.add(("entity", e))
+            if t := title_of(node, lvl):
+                out.add(("title", t))
             return out
+
         want = marks(b)
         if not want:
             return None
         for nh, nn in self.N.node.items():
-            if nh in self.B.node or self.N.level.get(nh) != lvl or (lvl == 3 and nn.get('type') != b.get('type')):
+            if nh in self.B.node or self.N.level.get(nh) != lvl or (lvl == 3 and nn.get("type") != b.get("type")):
                 continue
             if want & marks(nn):
                 return nh
@@ -216,19 +254,19 @@ class Merge(MergeBuildMixin, MergeLocalMixin):
 
     def _label(self, idx: Index, h: str, **extra: Any) -> dict[str, Any]:
         node, lvl = (idx.node[h], idx.level[h])
-        out: dict[str, Any] = {'id': h, 'kind': ('view', 'section', 'card')[lvl - 1]}
-        if lvl == 3 and isinstance(node.get('type'), str):
-            out['type'] = node['type'][:60]
-        if (t := title_of(node, lvl)):
-            out['title'] = t
+        out: dict[str, Any] = {"id": h, "kind": ("view", "section", "card")[lvl - 1]}
+        if lvl == 3 and isinstance(node.get("type"), str):
+            out["type"] = node["type"][:60]
+        if t := title_of(node, lvl):
+            out["title"] = t
         if holds(node, lvl):
-            out['cards'] = count_cards(node, lvl)
-            if (inner := inner_of(node, lvl)):
-                out['inner'] = inner
-        elif (e := card_entity(node)):
-            out['entity'] = e
-        if (w := self._where(idx, h)):
-            out['where'] = w
+            out["cards"] = count_cards(node, lvl)
+            if inner := inner_of(node, lvl):
+                out["inner"] = inner
+        elif e := card_entity(node):
+            out["entity"] = e
+        if w := self._where(idx, h):
+            out["where"] = w
         return {**out, **extra}
 
     def _drop_dead(self, url_path: str) -> None:
@@ -245,7 +283,12 @@ class Merge(MergeBuildMixin, MergeLocalMixin):
         if not holds(node, level):
             return json.dumps(strip_ids(node), sort_keys=True, ensure_ascii=False, default=str)
         key = kids_key(node, level)
-        return json.dumps([level, {k: v for k, v in node.items() if k not in (ID, key)}], sort_keys=True, ensure_ascii=False, default=str)
+        return json.dumps(
+            [level, {k: v for k, v in node.items() if k not in (ID, key)}],
+            sort_keys=True,
+            ensure_ascii=False,
+            default=str,
+        )
 
     def prints_of(self, cfg: dict[str, Any], local_only: bool) -> Counter[str]:
         out: Counter[str] = Counter()
@@ -259,19 +302,30 @@ class Merge(MergeBuildMixin, MergeLocalMixin):
                     out[self.fingerprint(c, cl)] += 1
                 if holds(c, cl):
                     walk(c, cl)
+
         walk(cfg, 0)
         return out
 
     def lost(self) -> int:
         """How many of the integrator's items (a view / section / card with no Hauflo id the base knows) the merged config no longer holds as they are — above 0 the save is refused, whatever the cloud sent."""
-        missing = self.prints_of(self.current, True) - self.prints_of(self.result, False) - self.dead_prints - self.blank_prints
+        missing = (
+            self.prints_of(self.current, True)
+            - self.prints_of(self.result, False)
+            - self.dead_prints
+            - self.blank_prints
+        )
         return sum(missing.values())
 
     def updates(self) -> dict[str, int]:
         nb, nn = (leaves(self.B), leaves(self.N))
-        return {'added': sum((1 for h in nn if h not in nb)), 'changed': sum((1 for h in nn if h in nb and nn[h] != nb[h])), 'removed': sum((1 for h in nb if h not in nn and h not in self.skip))}
+        return {
+            "added": sum(1 for h in nn if h not in nb),
+            "changed": sum(1 for h in nn if h in nb and nn[h] != nb[h]),
+            "removed": sum(1 for h in nb if h not in nn and h not in self.skip),
+        }
 
     def pages(self) -> list[dict[str, Any]]:
+        """What this save changes in HA, page by page: Hauflo's new blocks, blocks with a new version, and what stays as it is."""
         nb, nn = (leaves(self.B), leaves(self.N))
         rows: dict[str, dict[str, Any]] = {}
 
@@ -279,28 +333,29 @@ class Merge(MergeBuildMixin, MergeLocalMixin):
             v = idx.view.get(h)
             if not v or v not in idx.node:
                 return
-            row = rows.setdefault(v, {'id': v, 'added': 0, 'changed': 0, 'removed': 0})
-            if 'title' not in row and (t := title_of(idx.node[v], 1)):
-                row['title'] = t
+            row = rows.setdefault(v, {"id": v, "added": 0, "changed": 0, "removed": 0})
+            if "title" not in row and (t := title_of(idx.node[v], 1)):
+                row["title"] = t
             row[what] += 1
+
         taken, restored = (set(self.taken), set(self.restored))
         for h in nn:
             if h not in nb:
-                bump(self.N, h, 'added')
+                bump(self.N, h, "added")
             elif not self._in_current(h):
-                if h in restored or any((self._is_under(h, r) for r in restored)):
-                    bump(self.N, h, 'added')
+                if h in restored or any(self._is_under(h, r) for r in restored):
+                    bump(self.N, h, "added")
             elif nn[h] != nb[h] and (h in taken or not self._clash(h)):
-                bump(self.N, h, 'changed')
+                bump(self.N, h, "changed")
         for h in nb:
             if h not in nn and h not in self.skip and self._in_current(h) and (not self._edited(h)):
-                bump(self.B, h, 'removed')
+                bump(self.B, h, "removed")
         R = Index(self.result)
         for v in self.dead_on:
-            bump(R, v, 'removed')
+            bump(R, v, "removed")
         for v, row in rows.items():
-            row['before'] = count_cards(self.C.node[v], 1) if v in self.C.node else 0
-            row['after'] = count_cards(R.node[v], 1) if v in R.node else 0
+            row["before"] = count_cards(self.C.node[v], 1) if v in self.C.node else 0
+            row["after"] = count_cards(R.node[v], 1) if v in R.node else 0
         return list(rows.values())[:200]
 
     def _is_under(self, h: str, top: str) -> bool:
@@ -312,6 +367,7 @@ class Merge(MergeBuildMixin, MergeLocalMixin):
         return False
 
     def untouched(self) -> list[str]:
+        """The agent's own check before a save: every Hauflo item of HA's that the save does not change is in what is saved exactly as HA has it."""
         R = Index(self.result)
         count: Counter[str] = Counter()
 
@@ -323,6 +379,7 @@ class Merge(MergeBuildMixin, MergeLocalMixin):
                         count[h] += 1
                     if holds(c, cl):
                         walk(c, cl)
+
         walk(self.result, 0)
         kept = self.prints_of(self.result, False)
         taken = set(self.taken)
@@ -336,7 +393,10 @@ class Merge(MergeBuildMixin, MergeLocalMixin):
                 if count[h] > 1:
                     bad.append(h)
                     continue
-                if h in taken or (not self._clash(h) and cloud(own_of(self.N.node[h], lvl), lvl) != cloud(own_of(self.B.node[h], lvl), lvl)):
+                if h in taken or (
+                    not self._clash(h)
+                    and cloud(own_of(self.N.node[h], lvl), lvl) != cloud(own_of(self.B.node[h], lvl), lvl)
+                ):
                     continue
                 r = R.node.get(h)
                 if r is None or own_of(r, lvl) != cur:
@@ -346,4 +406,13 @@ class Merge(MergeBuildMixin, MergeLocalMixin):
         return bad
 
     def summary(self) -> dict[str, Any]:
-        return {'local': self.local, 'conflicts': self.conflicts, 'removed': self.removed, 'moved': self.moved, 'restored': len(self.restored), 'taken': len(self.taken), 'updates': self.updates(), 'pages': self.pages()}
+        return {
+            "local": self.local,
+            "conflicts": self.conflicts,
+            "removed": self.removed,
+            "moved": self.moved,
+            "restored": len(self.restored),
+            "taken": len(self.taken),
+            "updates": self.updates(),
+            "pages": self.pages(),
+        }

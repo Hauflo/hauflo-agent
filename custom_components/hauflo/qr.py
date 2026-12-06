@@ -1,9 +1,12 @@
 """A small QR code encoder (byte mode, error correction M, versions 1–10) for the guest link (guest.py): the link is born in the agent and never leaves HA at issue time, so its QR is drawn here too — no library, no service."""
+
 from __future__ import annotations
+
 _ECC_PER_BLOCK = (-1, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26)
 _BLOCKS = (-1, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5)
 _FORMAT_M = 0
 MAX_VERSION = 10
+
 
 def _raw_modules(ver: int) -> int:
     result = (16 * ver + 128) * ver + 64
@@ -14,8 +17,10 @@ def _raw_modules(ver: int) -> int:
             result -= 36
     return result
 
+
 def _data_codewords(ver: int) -> int:
     return _raw_modules(ver) // 8 - _ECC_PER_BLOCK[ver] * _BLOCKS[ver]
+
 
 def _mul(x: int, y: int) -> int:
     z = 0
@@ -23,6 +28,7 @@ def _mul(x: int, y: int) -> int:
         z = z << 1 ^ (z >> 7) * 285
         z ^= (y >> i & 1) * x
     return z
+
 
 def _rs_divisor(degree: int) -> list[int]:
     result = [0] * (degree - 1) + [1]
@@ -35,6 +41,7 @@ def _rs_divisor(degree: int) -> list[int]:
         root = _mul(root, 2)
     return result
 
+
 def _rs_remainder(data: list[int], divisor: list[int]) -> list[int]:
     result = [0] * len(divisor)
     for b in data:
@@ -44,6 +51,7 @@ def _rs_remainder(data: list[int], divisor: list[int]) -> list[int]:
             result[i] ^= _mul(coef, factor)
     return result
 
+
 def _alignment_positions(ver: int, size: int) -> list[int]:
     if ver == 1:
         return []
@@ -51,8 +59,8 @@ def _alignment_positions(ver: int, size: int) -> list[int]:
     step = (ver * 8 + n * 3 + 5) // (n * 4 - 4) * 2
     return list(reversed([size - 7 - i * step for i in range(n - 1)] + [6]))
 
-class _Qr:
 
+class _Qr:
     def __init__(self, ver: int, codewords: list[int]) -> None:
         self.ver = ver
         self.size = ver * 4 + 17
@@ -90,7 +98,7 @@ class _Qr:
         n = len(pos)
         for i in range(n):
             for j in range(n):
-                if i == 0 and j == 0 or (i == 0 and j == n - 1) or (i == n - 1 and j == 0):
+                if (i == 0 and j == 0) or (i == 0 and j == n - 1) or (i == n - 1 and j == 0):
                     continue
                 for dy in range(-2, 3):
                     for dx in range(-2, 3):
@@ -145,7 +153,16 @@ class _Qr:
             right -= 2
 
     def _mask(self, mask: int) -> None:
-        test = (lambda x, y: (x + y) % 2 == 0, lambda x, y: y % 2 == 0, lambda x, y: x % 3 == 0, lambda x, y: (x + y) % 3 == 0, lambda x, y: (x // 3 + y // 2) % 2 == 0, lambda x, y: x * y % 2 + x * y % 3 == 0, lambda x, y: (x * y % 2 + x * y % 3) % 2 == 0, lambda x, y: ((x + y) % 2 + x * y % 3) % 2 == 0)[mask]
+        test = (
+            lambda x, y: (x + y) % 2 == 0,
+            lambda x, y: y % 2 == 0,
+            lambda x, y: x % 3 == 0,
+            lambda x, y: (x + y) % 3 == 0,
+            lambda x, y: (x // 3 + y // 2) % 2 == 0,
+            lambda x, y: x * y % 2 + x * y % 3 == 0,
+            lambda x, y: (x * y % 2 + x * y % 3) % 2 == 0,
+            lambda x, y: ((x + y) % 2 + x * y % 3) % 2 == 0,
+        )[mask]
         for y in range(self.size):
             for x in range(self.size):
                 if not self.fn[y][x] and test(x, y):
@@ -169,25 +186,27 @@ class _Qr:
             for x in range(s - 1):
                 if m[y][x] == m[y][x + 1] == m[y + 1][x] == m[y + 1][x + 1]:
                     p += 3
-        dark = sum((sum(r) for r in m))
+        dark = sum(sum(r) for r in m)
         total = s * s
         p += ((abs(dark * 20 - total * 10) + total - 1) // total - 1) * 10
         return p
 
+
 def encode(text: str) -> list[list[bool]]:
     """The QR matrix of `text` (UTF-8 bytes)."""
-    data = text.encode('utf-8')
+    data = text.encode("utf-8")
     for ver in range(1, MAX_VERSION + 1):
         cc_bits = 8 if ver <= 9 else 16
         cap = _data_codewords(ver) * 8
         if 4 + cc_bits + len(data) * 8 <= cap:
             break
     else:
-        raise ValueError('too long for a QR code here')
+        raise ValueError("too long for a QR code here")
     bits: list[int] = []
 
     def put(val: int, n: int) -> None:
-        bits.extend((val >> i & 1 for i in reversed(range(n))))
+        bits.extend(val >> i & 1 for i in reversed(range(n)))
+
     put(4, 4)
     put(len(data), cc_bits)
     for b in data:
@@ -198,7 +217,7 @@ def encode(text: str) -> list[list[bool]]:
     while len(bits) < cap:
         put(pad, 8)
         pad ^= 236 ^ 17
-    words = [int(''.join(map(str, bits[i:i + 8])), 2) for i in range(0, len(bits), 8)]
+    words = [int("".join(map(str, bits[i : i + 8])), 2) for i in range(0, len(bits), 8)]
     nblocks, ecc_len = (_BLOCKS[ver], _ECC_PER_BLOCK[ver])
     raw = _raw_modules(ver) // 8
     nshort = nblocks - raw % nblocks
@@ -206,7 +225,7 @@ def encode(text: str) -> list[list[bool]]:
     div = _rs_divisor(ecc_len)
     blocks, k = ([], 0)
     for i in range(nblocks):
-        dat = words[k:k + short_len - ecc_len + (0 if i < nshort else 1)]
+        dat = words[k : k + short_len - ecc_len + (0 if i < nshort else 1)]
         k += len(dat)
         ecc = _rs_remainder(dat, div)
         if i < nshort:

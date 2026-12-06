@@ -1,5 +1,7 @@
 """The door's sound as an RTSP source for HA's own go2rtc (no add-on, no Docker): rtsp://127.0.0.1:<port>/door/<id>/<token>."""
+
 from __future__ import annotations
+
 import asyncio
 from collections.abc import Callable
 import logging
@@ -8,13 +10,16 @@ import secrets
 import struct
 import time
 from typing import Any
+
 from ..guard import contained
 from ..tuning import tuning
 from . import rtp
+
 _LOGGER = logging.getLogger(__name__)
-BACKCHANNEL = 'www.onvif.org/ver20/backchannel'
-_TRACK = re.compile('trackID=(\\d+)')
-_PT = {'PCMA': 8, 'PCMU': 0}
+BACKCHANNEL = "www.onvif.org/ver20/backchannel"
+_TRACK = re.compile("trackID=(\\d+)")
+_PT = {"PCMA": 8, "PCMU": 0}
+
 
 class AudioHub:
     """One door's stream: the panel's audio to every playing client (silence between calls — go2rtc drops a source that sends nothing), the clients' back audio to `on_back`."""
@@ -78,8 +83,8 @@ class AudioHub:
             self._task.cancel()
             self._task = None
 
-class _Client:
 
+class _Client:
     def __init__(self, server: RtspServer, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         self.server, self.reader, self.writer = (server, reader, writer)
         self.session = secrets.token_hex(8)
@@ -92,7 +97,7 @@ class _Client:
         ch = self.channels.get(0)
         if ch is None or not self.playing or self.writer.is_closing():
             return
-        self.writer.write(b'$' + bytes([ch]) + struct.pack('!H', len(pkt)) + pkt)
+        self.writer.write(b"$" + bytes([ch]) + struct.pack("!H", len(pkt)) + pkt)
 
     def close(self) -> None:
         if self.hub is not None:
@@ -104,13 +109,13 @@ class _Client:
         try:
             while True:
                 first = await self.reader.readexactly(1)
-                if first == b'$':
-                    ch, size = struct.unpack('!BH', await self.reader.readexactly(3))
+                if first == b"$":
+                    ch, size = struct.unpack("!BH", await self.reader.readexactly(3))
                     data = await self.reader.readexactly(size)
                     self._interleaved(ch, data)
                     continue
-                head = first + await self.reader.readuntil(b'\r\n\r\n')
-                if len(head) > tuning()['intercom']['rtsp_max_head']:
+                head = first + await self.reader.readuntil(b"\r\n\r\n")
+                if len(head) > tuning()["intercom"]["rtsp_max_head"]:
                     break
                 await self._request(head)
         except (asyncio.IncompleteReadError, asyncio.LimitOverrunError, ConnectionError):
@@ -127,75 +132,104 @@ class _Client:
             self.hub.back(got[5])
 
     async def _request(self, head: bytes) -> None:
-        lines = head.decode('utf-8', 'replace').split('\r\n')
-        method, url, *_ = [*lines[0].split(' '), '', ''][:3]
+        lines = head.decode("utf-8", "replace").split("\r\n")
+        method, url, *_ = [*lines[0].split(" "), "", ""][:3]
         headers: dict[str, str] = {}
         for ln in lines[1:]:
-            k, colon, v = ln.partition(':')
+            k, colon, v = ln.partition(":")
             if colon:
                 headers[k.strip().lower()] = v.strip()
-        if (size := headers.get('content-length', '0')).isdigit() and int(size):
-            await self.reader.readexactly(min(int(size), tuning()['intercom']['rtsp_max_head']))
-        cseq = headers.get('cseq', '0')
+        if (size := headers.get("content-length", "0")).isdigit() and int(size):
+            await self.reader.readexactly(min(int(size), tuning()["intercom"]["rtsp_max_head"]))
+        cseq = headers.get("cseq", "0")
         status, extra, body = self._handle(method.upper(), url, headers)
-        reason = {200: 'OK', 400: 'Bad Request', 404: 'Not Found', 405: 'Method Not Allowed', 453: 'Not Enough Bandwidth', 454: 'Session Not Found', 461: 'Unsupported Transport', 551: 'Option not supported'}.get(status, 'Error')
-        out = [f'RTSP/1.0 {status} {reason}', f'CSeq: {cseq}', 'Server: Hauflo']
-        out += [f'{k}: {v}' for k, v in extra]
+        reason = {
+            200: "OK",
+            400: "Bad Request",
+            404: "Not Found",
+            405: "Method Not Allowed",
+            453: "Not Enough Bandwidth",
+            454: "Session Not Found",
+            461: "Unsupported Transport",
+            551: "Option not supported",
+        }.get(status, "Error")
+        out = [f"RTSP/1.0 {status} {reason}", f"CSeq: {cseq}", "Server: Hauflo"]
+        out += [f"{k}: {v}" for k, v in extra]
         if body:
-            out.append(f'Content-Length: {len(body)}')
-        self.writer.write(('\r\n'.join(out) + '\r\n\r\n').encode() + body)
+            out.append(f"Content-Length: {len(body)}")
+        self.writer.write(("\r\n".join(out) + "\r\n\r\n").encode() + body)
         await self.writer.drain()
 
     def _handle(self, method: str, url: str, headers: dict[str, str]) -> tuple[int, list[tuple[str, str]], bytes]:
-        if method == 'OPTIONS':
-            return (200, [('Public', 'OPTIONS, DESCRIBE, SETUP, PLAY, TEARDOWN, GET_PARAMETER, SET_PARAMETER')], b'')
-        if method in ('GET_PARAMETER', 'SET_PARAMETER'):
-            return (200, [('Session', self.session)], b'')
+        if method == "OPTIONS":
+            return (200, [("Public", "OPTIONS, DESCRIBE, SETUP, PLAY, TEARDOWN, GET_PARAMETER, SET_PARAMETER")], b"")
+        if method in ("GET_PARAMETER", "SET_PARAMETER"):
+            return (200, [("Session", self.session)], b"")
         found = self.server.lookup(url)
         if found is None:
-            return (404, [], b'')
+            return (404, [], b"")
         base, hub = found
         if self.hub is not None and self.hub is not hub:
-            return (400, [], b'')
-        if method == 'DESCRIBE':
-            wants = {r.strip() for r in headers.get('require', '').split(',') if r.strip()}
+            return (400, [], b"")
+        if method == "DESCRIBE":
+            wants = {r.strip() for r in headers.get("require", "").split(",") if r.strip()}
             if wants - {BACKCHANNEL}:
-                return (551, [('Unsupported', ', '.join(sorted(wants - {BACKCHANNEL})))], b'')
+                return (551, [("Unsupported", ", ".join(sorted(wants - {BACKCHANNEL})))], b"")
             self.backchannel = BACKCHANNEL in wants
-            return (200, [('Content-Base', base + '/'), ('Content-Type', 'application/sdp')], self._sdp(hub))
-        if method == 'SETUP':
-            transport = headers.get('transport', '')
-            if 'interleaved=' not in transport:
-                return (461, [], b'')
+            return (200, [("Content-Base", base + "/"), ("Content-Type", "application/sdp")], self._sdp(hub))
+        if method == "SETUP":
+            transport = headers.get("transport", "")
+            if "interleaved=" not in transport:
+                return (461, [], b"")
             track = int(m.group(1)) if (m := _TRACK.search(url)) else 0
             if track > (1 if self.backchannel else 0):
-                return (404, [], b'')
+                return (404, [], b"")
             if self.hub is None:
                 if len(hub.clients) >= hub.max_clients:
-                    return (453, [], b'')
+                    return (453, [], b"")
                 self.hub = hub
-            ch = int(transport.split('interleaved=', 1)[1].split('-', 1)[0].split(';', 1)[0])
+            ch = int(transport.split("interleaved=", 1)[1].split("-", 1)[0].split(";", 1)[0])
             self.channels[track] = ch
-            return (200, [('Transport', f'RTP/AVP/TCP;unicast;interleaved={ch}-{ch + 1}'), ('Session', f'{self.session};timeout=60')], b'')
-        if method == 'PLAY':
+            return (
+                200,
+                [
+                    ("Transport", f"RTP/AVP/TCP;unicast;interleaved={ch}-{ch + 1}"),
+                    ("Session", f"{self.session};timeout=60"),
+                ],
+                b"",
+            )
+        if method == "PLAY":
             if not self.channels or self.hub is None:
-                return (454, [], b'')
+                return (454, [], b"")
             self.playing = True
             hub.attach(self)
-            return (200, [('Session', self.session), ('Range', 'npt=0.000-')], b'')
-        if method == 'TEARDOWN':
+            return (200, [("Session", self.session), ("Range", "npt=0.000-")], b"")
+        if method == "TEARDOWN":
             self.playing = False
             if self.hub is not None:
                 self.hub.detach(self)
-            return (200, [('Session', self.session)], b'')
-        return (405, [], b'')
+            return (200, [("Session", self.session)], b"")
+        return (405, [], b"")
 
     def _sdp(self, hub: AudioHub) -> bytes:
-        tracks = [('trackID=0', 'recvonly')] + ([('trackID=1', 'sendonly')] if self.backchannel else [])
-        lines = ['v=0', f'o=- {secrets.randbits(31)} 1 IN IP4 127.0.0.1', 's=Hauflo', 'c=IN IP4 0.0.0.0', 't=0 0', 'a=control:*']
+        tracks = [("trackID=0", "recvonly")] + ([("trackID=1", "sendonly")] if self.backchannel else [])
+        lines = [
+            "v=0",
+            f"o=- {secrets.randbits(31)} 1 IN IP4 127.0.0.1",
+            "s=Hauflo",
+            "c=IN IP4 0.0.0.0",
+            "t=0 0",
+            "a=control:*",
+        ]
         for control, direction in tracks:
-            lines += [f'm=audio 0 RTP/AVP {hub.pt}', f'a=rtpmap:{hub.pt} {hub.codec}/8000', f'a=control:{control}', f'a={direction}']
-        return ('\r\n'.join(lines) + '\r\n').encode()
+            lines += [
+                f"m=audio 0 RTP/AVP {hub.pt}",
+                f"a=rtpmap:{hub.pt} {hub.codec}/8000",
+                f"a=control:{control}",
+                f"a={direction}",
+            ]
+        return ("\r\n".join(lines) + "\r\n").encode()
+
 
 class RtspServer:
     """Loopback RTSP for the doors' sound."""
@@ -216,23 +250,23 @@ class RtspServer:
             hub.close()
         if self._server is not None:
             self._server.close()
-            with contained(_LOGGER, 'Hauflo intercom: RTSP server did not close cleanly'):
+            with contained(_LOGGER, "Hauflo intercom: RTSP server did not close cleanly"):
                 await self._server.wait_closed()
             self._server = None
         for t in list(self._clients):
             t.cancel()
 
     def path(self, door: str) -> str:
-        return f'/door/{door}/{self.token}'
+        return f"/door/{door}/{self.token}"
 
     def url(self, door: str) -> str:
-        return f'rtsp://{self.host}:{self.port}{self.path(door)}'
+        return f"rtsp://{self.host}:{self.port}{self.path(door)}"
 
     def lookup(self, url: str) -> tuple[str, AudioHub] | None:
-        path = re.sub('^rtsp://[^/]*', '', url).split('?', 1)[0]
+        path = re.sub("^rtsp://[^/]*", "", url).split("?", 1)[0]
         for door, hub in self.hubs.items():
             p = self.path(door)
-            if path == p or path.startswith(p + '/'):
+            if path == p or path.startswith(p + "/"):
                 return (self.url(door), hub)
         return None
 
@@ -248,4 +282,4 @@ class RtspServer:
                 self._clients.discard(task)
 
     def stats(self) -> dict[str, Any]:
-        return {'port': self.port, 'clients': sum((len(h.clients) for h in self.hubs.values()))}
+        return {"port": self.port, "clients": sum(len(h.clients) for h in self.hubs.values())}

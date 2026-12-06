@@ -1,12 +1,17 @@
 """Keeps the cards added in HA in the merged tree."""
+
 from __future__ import annotations
+
 import copy
 from typing import Any
+
 from .access import blank_view
 from .const import ID
+from .host import MergeHost
 from .tree import child_level_of, count_cards, hid, holds, inner_of, kids_key, kids_of, strip_ids, title_of
 
-class MergeLocalMixin:
+
+class MergeLocalMixin(MergeHost):
     """Places the cards added in HA."""
 
     def _float(self, out: list[Any], level: int, c_node: dict[str, Any]) -> None:
@@ -28,6 +33,7 @@ class MergeLocalMixin:
             else:
                 out.insert(pos, node)
                 pos += 1
+
         for c in kids_of(c_node, level):
             if not isinstance(c, dict):
                 continue
@@ -117,7 +123,7 @@ class MergeLocalMixin:
         if level == 3:
             out: list[dict[str, Any]] = []
             for lvl, o in items:
-                out.extend([o] if lvl == 3 else [x for x in o.get('cards', []) if isinstance(x, dict)])
+                out.extend([o] if lvl == 3 else [x for x in o.get("cards", []) if isinstance(x, dict)])
             return out
         if level == 2:
             out, run = ([], [])
@@ -126,24 +132,32 @@ class MergeLocalMixin:
                     run.append(o)
                     continue
                 if run:
-                    out.append({'type': 'grid', 'cards': run})
+                    out.append({"type": "grid", "cards": run})
                     run = []
                 out.append(o)
             if run:
-                out.append({'type': 'grid', 'cards': run})
+                out.append({"type": "grid", "cards": run})
             return out
         views = [o for lvl, o in items if lvl == 1]
         rest = [(lvl, o) for lvl, o in items if lvl != 1]
         if rest:
-            src = holder if isinstance(holder, dict) and hid(holder) and (self.B.level.get(hid(holder) or '') == 1) else {}
-            view = {k: copy.deepcopy(v) for k, v in src.items() if k in ('title', 'path', 'icon', 'type', 'max_columns', 'subview', 'back_path')}
-            if view.get('path'):
-                view['path'] = f"{view['path']}-kept"
-            if any((lvl == 2 for lvl, _ in rest)) or view.get('type') == 'sections' or (not view):
-                view['type'] = 'sections'
-                view['sections'] = self._fit(rest, 2, holder)
+            src = (
+                holder
+                if isinstance(holder, dict) and hid(holder) and (self.B.level.get(hid(holder) or "") == 1)
+                else {}
+            )
+            view = {
+                k: copy.deepcopy(v)
+                for k, v in src.items()
+                if k in ("title", "path", "icon", "type", "max_columns", "subview", "back_path")
+            }
+            if view.get("path"):
+                view["path"] = f"{view['path']}-kept"
+            if any((lvl == 2 for lvl, _ in rest)) or view.get("type") == "sections" or (not view):
+                view["type"] = "sections"
+                view["sections"] = self._fit(rest, 2, holder)
             else:
-                view['cards'] = self._fit(rest, 3, holder)
+                view["cards"] = self._fit(rest, 3, holder)
             views.append(view)
         return views
 
@@ -152,31 +166,33 @@ class MergeLocalMixin:
         return label
 
     def _drop_blank_doubles(self) -> None:
-        views = self.result.get('views')
+        views = self.result.get("views")
         if not isinstance(views, list):
             return
-        ours = {v.get('path') for v in views if isinstance(v, dict) and hid(v) and v.get('path')}
-        gone = [v for v in views if isinstance(v, dict) and hid(v) is None and (v.get('path') in ours) and blank_view(v)]
+        ours = {v.get("path") for v in views if isinstance(v, dict) and hid(v) and v.get("path")}
+        gone = [
+            v for v in views if isinstance(v, dict) and hid(v) is None and (v.get("path") in ours) and blank_view(v)
+        ]
         if not gone:
             return
-        self.result['views'] = [v for v in views if not any((v is g for g in gone))]
-        self.blank_prints = self.prints_of({'views': gone}, True)
+        self.result["views"] = [v for v in views if not any(v is g for g in gone)]
+        self.blank_prints = self.prints_of({"views": gone}, True)
         said = {id(self._labels[id(v)]) for v in gone if id(v) in self._labels}
         self.local = [x for x in self.local if id(x) not in said]
 
-    def _local_label(self, c: dict[str, Any], level: int, dropped: str | None=None) -> dict[str, Any]:
-        out: dict[str, Any] = {'kind': ('view', 'section', 'card')[level - 1]}
-        if level == 3 and isinstance(c.get('type'), str):
-            out['type'] = c['type'][:60]
-        if (t := title_of(c, level)):
-            out['title'] = t
+    def _local_label(self, c: dict[str, Any], level: int, dropped: str | None = None) -> dict[str, Any]:
+        out: dict[str, Any] = {"kind": ("view", "section", "card")[level - 1]}
+        if level == 3 and isinstance(c.get("type"), str):
+            out["type"] = c["type"][:60]
+        if t := title_of(c, level):
+            out["title"] = t
         if holds(c, level):
-            out['cards'] = count_cards(c, level)
-            if (inner := inner_of(c, level)):
-                out['inner'] = inner
+            out["cards"] = count_cards(c, level)
+            if inner := inner_of(c, level):
+                out["inner"] = inner
         if level > 1 and (w := self.on_view.get(id(c))):
-            out['where'] = w
+            out["where"] = w
         if dropped:
-            out['dropped'] = True
-            out['id'] = dropped
+            out["dropped"] = True
+            out["id"] = dropped
         return out

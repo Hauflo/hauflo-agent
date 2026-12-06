@@ -1,36 +1,46 @@
+"""A statistic of a value over time windows for the value rules: average / min / max / sum per hour, day or week, and N periods in a row."""
+
 from __future__ import annotations
+
 from datetime import datetime, timedelta
 import itertools
-from typing import Any
+from typing import Any, Literal, cast
+
 from homeassistant.const import STATE_ON
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, State
 from homeassistant.util import dt as dt_util
+
 from .canon import rules_canon
 from .derived import NOT_A_STATE, SECONDS_PER_HOUR, Invalid, num
-STATISTICS, HISTORY, ON_TIME = ('statistics', 'history', 'on_time')
-SUM, CHANGE = ('sum', 'change')
+
+STATISTICS, HISTORY, ON_TIME = ("statistics", "history", "on_time")
+SUM, CHANGE = ("sum", "change")
 ONE_SECOND = timedelta(seconds=1)
 
+
 def _w() -> dict[str, Any]:
-    return rules_canon()['window']
+    return rules_canon()["window"]
+
 
 def period_start(t: datetime, period: str) -> datetime:
     """The start of the local hour / day / ISO week (Monday) `t` is in."""
     local = dt_util.as_local(t)
-    if period == 'hour':
+    if period == "hour":
         return local.replace(minute=0, second=0, microsecond=0)
     day = dt_util.start_of_local_day(local)
-    if period == 'day':
+    if period == "day":
         return day
     return dt_util.start_of_local_day((day - timedelta(days=day.weekday())).date())
+
 
 def next_start(t: datetime, period: str) -> datetime:
     """When the period `t` is in closes."""
     s = period_start(t, period)
-    step = timedelta(seconds=_w()['periods'][period])
-    return period_start(dt_util.as_utc(s) + step + step / len(_w()['periods']), period)
+    step = timedelta(seconds=_w()["periods"][period])
+    return period_start(dt_util.as_utc(s) + step + step / len(_w()["periods"]), period)
 
-def starts(n: int, period: str, now: datetime | None=None) -> list[datetime]:
+
+def starts(n: int, period: str, now: datetime | None = None) -> list[datetime]:
     """The last `n` complete periods' starts, oldest first (the running one is not over — never counted)."""
     cur = period_start(now or dt_util.now(), period)
     out: list[datetime] = []
@@ -39,78 +49,103 @@ def starts(n: int, period: str, now: datetime | None=None) -> list[datetime]:
         out.append(cur)
     return out[::-1]
 
+
 def source_of(hass: HomeAssistant, entity_id: str, attribute: str | None, stat: str) -> str:
+    """The source, statistics / history / on_time, for this input and statistic; raises Invalid with the reason (RU + EN texts)."""
     w = _w()
-    domain = entity_id.split('.')[0]
+    domain = entity_id.split(".")[0]
     st = hass.states.get(entity_id)
     if st is None:
-        raise Invalid('no_entity', 'rules_no_entity', entity=entity_id)
-    if domain in w['on_time_domains'] and attribute is None:
+        raise Invalid("no_entity", "rules_no_entity", entity=entity_id)
+    if domain in w["on_time_domains"] and attribute is None:
         if stat != SUM:
-            raise Invalid('bad_window', 'rules_window_on_time', entity=entity_id)
+            raise Invalid("bad_window", "rules_window_on_time", entity=entity_id)
         return ON_TIME
-    if domain in w['history_domains']:
-        if stat not in w['history_stats']:
-            raise Invalid('bad_window', 'rules_window_stat_kind', entity=entity_id, kind=domain)
+    if domain in w["history_domains"]:
+        if stat not in w["history_stats"]:
+            raise Invalid("bad_window", "rules_window_stat_kind", entity=entity_id, kind=domain)
         return HISTORY
-    sc = st.attributes.get('state_class')
-    if domain != 'sensor' or attribute is not None or (not sc):
-        raise Invalid('no_statistics', 'rules_window_no_stats', entity=entity_id)
-    if sc not in w['state_classes'][stat]:
-        raise Invalid('bad_window', 'rules_window_stat_kind', entity=entity_id, kind=sc)
+    sc = st.attributes.get("state_class")
+    if domain != "sensor" or attribute is not None or (not sc):
+        raise Invalid("no_statistics", "rules_window_no_stats", entity=entity_id)
+    if sc not in w["state_classes"][stat]:
+        raise Invalid("bad_window", "rules_window_stat_kind", entity=entity_id, kind=sc)
     return STATISTICS
+
 
 def history_span_ok(period: str, n: int) -> bool:
     """A source read from the recorder's states: the whole window inside its keep."""
     w = _w()
-    return n * w['periods'][period] <= w['history_keep_days'] * w['periods']['day']
+    return n * w["periods"][period] <= w["history_keep_days"] * w["periods"]["day"]
+
+
+StatType = Literal["change", "last_reset", "max", "mean", "min", "state", "sum"]
+
 
 def _key(t: Any) -> float | None:
     when = dt_util.utc_from_timestamp(t) if isinstance(t, (int, float)) else t
     return when.timestamp() if isinstance(when, datetime) else None
 
-async def values(hass: HomeAssistant, entity_id: str, attribute: str | None, win: dict[str, Any], now: datetime | None=None) -> tuple[list[float | None], list[float], str | None]:
+
+async def values(
+    hass: HomeAssistant, entity_id: str, attribute: str | None, win: dict[str, Any], now: datetime | None = None
+) -> tuple[list[float | None], list[float], str | None]:
     """(the last n complete periods' values oldest first — None = no data, their start timestamps, why none at all)."""
-    period, stat = (win['period'], win['stat'])
-    n = max(int(win['n']), int(win.get('n_back') or win['n']))
+    period, stat = (win["period"], win["stat"])
+    n = max(int(win["n"]), int(win.get("n_back") or win["n"]))
     first = starts(n, period, now)
     keys = [s.timestamp() for s in first]
     empty: list[float | None] = [None] * n
-    if 'recorder' not in hass.config.components:
-        return (empty, keys, 'no_recorder')
+    if "recorder" not in hass.config.components:
+        return (empty, keys, "no_recorder")
     from homeassistant.components.recorder import get_instance
+
     end = period_start(now or dt_util.now(), period)
-    src = win.get('source') or source_of(hass, entity_id, attribute, stat)
-    run = get_instance(hass).async_add_executor_job
+    src = win.get("source") or source_of(hass, entity_id, attribute, stat)
+    rec = get_instance(hass)
     if src == STATISTICS:
         from homeassistant.components.recorder import statistics
-        kind = CHANGE if stat == SUM else stat
-        got = await run(lambda: statistics.statistics_during_period(hass, first[0], end, {entity_id}, period, None, {kind}))
-        by = {_key(r.get('start')): num(r.get(kind)) for r in got.get(entity_id, [])}
+
+        kind = cast(StatType, CHANGE if stat == SUM else stat)
+        rows = await rec.async_add_executor_job(
+            lambda: statistics.statistics_during_period(hass, first[0], end, {entity_id}, period, None, {kind})
+        )
+        by = {_key(r.get("start")): num(r.get(kind)) for r in rows.get(entity_id, [])}
         vals = [by.get(k) for k in keys]
-        return (vals, keys, None if any((v is not None for v in vals)) else 'no_statistics')
+        return (vals, keys, None if any(v is not None for v in vals) else "no_statistics")
     from homeassistant.components.recorder import history
+
     if src == HISTORY:
-        got = await run(lambda: history.get_significant_states(hass, first[0], end, [entity_id], significant_changes_only=False, include_start_time_state=False))
+        got = await rec.async_add_executor_job(
+            lambda: history.get_significant_states(
+                hass, first[0], end, [entity_id], significant_changes_only=False, include_start_time_state=False
+            )
+        )
         per: dict[float, list[float]] = {}
         for s in got.get(entity_id, []):
-            v = num(getattr(s, 'attributes', {}).get(attribute)) if attribute else num(getattr(s, 'state', None))
+            if not isinstance(s, State):
+                continue
+            v = num(s.attributes.get(attribute)) if attribute else num(s.state)
             if v is not None:
                 per.setdefault(period_start(s.last_updated, period).timestamp(), []).append(v)
         vals = [_reduce(per.get(k, []), stat) for k in keys]
-        return (vals, keys, None if any((v is not None for v in vals)) else 'no_history')
-    got = await run(lambda: history.state_changes_during_period(hass, first[0], end, entity_id, include_start_time_state=True))
-    vals = _on_hours(got.get(entity_id, []), [*keys, end.timestamp()])
-    return (vals, keys, None if any((v is not None for v in vals)) else 'no_history')
+        return (vals, keys, None if any(v is not None for v in vals) else "no_history")
+    changes = await rec.async_add_executor_job(
+        lambda: history.state_changes_during_period(hass, first[0], end, entity_id, include_start_time_state=True)
+    )
+    vals = _on_hours(changes.get(entity_id, []), [*keys, end.timestamp()])
+    return (vals, keys, None if any(v is not None for v in vals) else "no_history")
+
 
 def _reduce(samples: list[float], stat: str) -> float | None:
-    if len(samples) < _w()['history_min_samples']:
+    if len(samples) < _w()["history_min_samples"]:
         return None
-    if stat == 'min':
+    if stat == "min":
         return min(samples)
-    if stat == 'max':
+    if stat == "max":
         return max(samples)
     return sum(samples) / len(samples)
+
 
 def _on_hours(states: list[Any], edges: list[float]) -> list[float | None]:
     spans = [(s.last_changed.timestamp(), s.state) for s in states]
@@ -128,5 +163,5 @@ def _on_hours(states: list[Any], edges: list[float]) -> list[float | None]:
                 gap += hi - lo
         known_from = spans[0][0] if spans else b
         gap += max(0.0, min(b, known_from) - a)
-        out.append(None if gap > (b - a) * _w()['history_max_gap_share'] else on / SECONDS_PER_HOUR)
+        out.append(None if gap > (b - a) * _w()["history_max_gap_share"] else on / SECONDS_PER_HOUR)
     return out

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security problem
+    url: https://github.com/Hauflo/hauflo-agent/blob/main/SECURITY.md
+    about: Please report vulnerabilities by email, not here.
+  - name: Question or idea
+    url: https://github.com/Hauflo/hauflo-agent/discussions
+    about: Anything that is not a bug.

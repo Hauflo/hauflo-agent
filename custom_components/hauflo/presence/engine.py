@@ -1,5 +1,7 @@
 """The presence simulation engine: rooms, arming and settings."""
+
 from __future__ import annotations
+
 from collections import deque
 from collections.abc import Callable
 import datetime as dt
@@ -7,6 +9,7 @@ import logging
 import random
 import time
 from typing import Any
+
 import astral
 import astral.sun
 from homeassistant.core import CALLBACK_TYPE, CoreState, HomeAssistant, callback
@@ -14,23 +17,42 @@ from homeassistant.helpers import area_registry as ar, entity_registry as er
 from homeassistant.helpers.event import async_track_point_in_time, async_track_time_change
 from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
+
 from ..automations.common import UNSET
+from ..names import label
 from ..ownership import entity_room
 from ..storage import HaufloStore
-from .common import DATE, DEFAULT, MODES, STORE_KEY, Invalid, Refused, brief, jitter, max_rooms, max_skip, max_until_days, min_evenings, replan, watch_off
+from ..tasks import spawn
+from .common import (
+    DATE,
+    DEFAULT,
+    MODES,
+    STORE_KEY,
+    Invalid,
+    Refused,
+    brief,
+    jitter,
+    max_rooms,
+    max_skip,
+    max_until_days,
+    min_evenings,
+    replan,
+    watch_off,
+)
 from .firing import PresenceFiringMixin
 from .lights import PresenceLightsMixin
+
 _LOGGER = logging.getLogger(__name__)
 
-class Presence(PresenceLightsMixin, PresenceFiringMixin):
 
+class Presence(PresenceLightsMixin, PresenceFiringMixin):
     def __init__(self, hass: HomeAssistant, owns: Callable[[str], bool]) -> None:
         self.hass = hass
         self.owns = owns
         self.store = HaufloStore(hass, STORE_KEY)
-        self.data: dict[str, Any] = {**DEFAULT, 'log': [], 'lit': [], 'lit_at': {}, 'ours': []}
+        self.data: dict[str, Any] = {**DEFAULT, "log": [], "lit": [], "lit_at": {}, "ours": []}
         self.rng = random.Random()
-        self.status = 'off'
+        self.status = "off"
         self.tonight: dict[str, Any] | None = None
         self.pending: dict[int, tuple[CALLBACK_TYPE, dict[str, Any]]] = {}
         self._n = 0
@@ -46,25 +68,29 @@ class Presence(PresenceLightsMixin, PresenceFiringMixin):
         self._boot: float | None = None
 
     def _pickable(self, eid: str) -> bool:
-        if eid.split('.')[0] not in ('light', 'cover') or self.hass.states.get(eid) is None:
+        if eid.split(".")[0] not in ("light", "cover") or self.hass.states.get(eid) is None:
             return False
         ent = er.async_get(self.hass).async_get(eid)
-        if ent is None or ent.disabled_by or ent.hidden_by or (ent.platform == 'group'):
+        if ent is None or ent.disabled_by or ent.hidden_by or (ent.platform == "group"):
             return False
         return bool(self.owns(eid))
 
-    def candidates(self, every: bool=False) -> dict[str, dict[str, Any]]:
+    def candidates(self, every: bool = False) -> dict[str, dict[str, Any]]:
         """The lights / blinds that take part (`every`: whatever is switched off on the page too)."""
         out: dict[str, dict[str, Any]] = {}
-        for domain, on in (('light', self.data['lights']), ('cover', self.data['covers'])):
+        for domain, on in (("light", self.data["lights"]), ("cover", self.data["covers"])):
             if not on and (not every):
                 continue
             for eid in self.hass.states.async_entity_ids(domain):
                 if not self._pickable(eid):
                     continue
                 a = self.hass.states.get(eid).attributes
-                modes = a.get('supported_color_modes') or []
-                out[eid] = {'domain': domain, 'dim': domain == 'light' and any((m != 'onoff' for m in modes)), 'pos': domain == 'cover' and bool(int(a.get('supported_features') or 0) & 4)}
+                modes = a.get("supported_color_modes") or []
+                out[eid] = {
+                    "domain": domain,
+                    "dim": domain == "light" and any(m != "onoff" for m in modes),
+                    "pos": domain == "cover" and bool(int(a.get("supported_features") or 0) & 4),
+                }
         return out
 
     def rooms(self, eids: list[str]) -> dict[str, tuple[str, str]]:
@@ -74,7 +100,7 @@ class Presence(PresenceLightsMixin, PresenceFiringMixin):
             area_id = entity_room(self.hass, eid)
             area = areas.async_get_area(area_id) if area_id else None
             st = self.hass.states.get(eid)
-            out[eid] = (area.id, area.name) if area else (eid, (st.attributes.get('friendly_name') if st else None) or eid)
+            out[eid] = (area.id, area.name) if area else (eid, label(self.hass, eid, st))
         return out
 
     def _sun(self, day: dt.date) -> tuple[dt.datetime, dt.datetime] | None:
@@ -92,14 +118,14 @@ class Presence(PresenceLightsMixin, PresenceFiringMixin):
         stored = await self.store.async_load()
         if isinstance(stored, dict):
             self.data = {**DEFAULT, **{k: v for k, v in stored.items() if k in DEFAULT}}
-            for k in ('log', 'lit', 'ours', 'skip_rooms'):
+            for k in ("log", "lit", "ours", "skip_rooms"):
                 if not isinstance(self.data.get(k), list):
                     self.data[k] = []
-            if not isinstance(self.data.get('lit_at'), dict):
-                self.data['lit_at'] = {}
-            self.data['skip_rooms'] = [x for x in self.data['skip_rooms'] if isinstance(x, str)][:max_skip()]
-            if self.data.get('mode') not in MODES:
-                self.data['mode'] = 'learned'
+            if not isinstance(self.data.get("lit_at"), dict):
+                self.data["lit_at"] = {}
+            self.data["skip_rooms"] = [x for x in self.data["skip_rooms"] if isinstance(x, str)][: max_skip()]
+            if self.data.get("mode") not in MODES:
+                self.data["mode"] = "learned"
         self._started = True
         if self.hass.state is not CoreState.running:
             self._t0 = time.time()
@@ -107,24 +133,27 @@ class Presence(PresenceLightsMixin, PresenceFiringMixin):
             @callback
             def _up(_hass: HomeAssistant) -> None:
                 self._boot = time.time()
+
             async_at_started(self.hass, _up)
-        if not self.data['enabled']:
-            if self.data['lit']:
+        if not self.data["enabled"]:
+            if self.data["lit"]:
 
                 @callback
                 def _out(_hass: HomeAssistant) -> None:
-                    if self._started and (not self.data['enabled']):
-                        self.hass.async_create_task(self._lights_out_saved(), eager_start=True)
+                    if self._started and (not self.data["enabled"]):
+                        spawn(self.hass, self._lights_out_saved(), eager_start=True)
+
                 async_at_started(self.hass, _out)
             return
         if self._expired():
-            await self._switch_off('auto_off')
+            await self._switch_off("auto_off")
             return
 
         @callback
         def _go(_hass: HomeAssistant) -> None:
-            if self._started and self.data['enabled']:
-                self.hass.async_create_task(self._arm(), eager_start=True)
+            if self._started and self.data["enabled"]:
+                spawn(self.hass, self._arm(), eager_start=True)
+
         async_at_started(self.hass, _go)
 
     @callback
@@ -143,13 +172,13 @@ class Presence(PresenceLightsMixin, PresenceFiringMixin):
         for unsub in list(self._claims.values()):
             unsub()
         self._claims.clear()
-        for name in ('_daily', '_off'):
+        for name in ("_daily", "_off"):
             if (unsub := getattr(self, name)) is not None:
                 unsub()
                 setattr(self, name, None)
 
     def _off_at(self) -> dt.datetime | None:
-        until = self.data.get('until')
+        until = self.data.get("until")
         if not isinstance(until, str) or not DATE.fullmatch(until):
             return None
         return dt_util.start_of_local_day(dt.date.fromisoformat(until) + dt.timedelta(days=1))
@@ -160,10 +189,10 @@ class Presence(PresenceLightsMixin, PresenceFiringMixin):
 
     async def _arm(self) -> None:
         self._cancel()
-        if not self._started or not self.data['enabled']:
+        if not self._started or not self.data["enabled"]:
             return
         if self._expired():
-            await self._switch_off('auto_off')
+            await self._switch_off("auto_off")
             return
         self._daily = async_track_time_change(self.hass, self._replan, hour=replan()[0], minute=replan()[1], second=0)
         if (off := self._off_at()) is not None:
@@ -171,98 +200,128 @@ class Presence(PresenceLightsMixin, PresenceFiringMixin):
         self._stop_outs()
         await self.plan()
         soon = dt_util.now() + dt.timedelta(minutes=20)
-        for eid in list(self.data['lit']):
+        for eid in list(self.data["lit"]):
             self._remember(eid)
             st = self.hass.states.get(eid)
-            if st is None or st.state != 'on':
+            if st is None or st.state != "on":
                 self._claim(eid)
-            nxt = min((ev['at'] for _, ev in self.pending.values() if ev['entity_id'] == eid), default=None)
+            nxt = min((ev["at"] for _, ev in self.pending.values() if ev["entity_id"] == eid), default=None)
             if nxt is not None and nxt <= soon:
                 continue
-            if st is not None and st.state == 'on':
-                self._schedule({'at': dt_util.now() + dt.timedelta(minutes=self.rng.uniform(2, 10)), 'entity_id': eid, 'do': 'off', 'value': None})
+            if st is not None and st.state == "on":
+                self._schedule(
+                    {
+                        "at": dt_util.now() + dt.timedelta(minutes=self.rng.uniform(2, 10)),
+                        "entity_id": eid,
+                        "do": "off",
+                        "value": None,
+                    }
+                )
             else:
                 self._wait(eid, dt_util.now() + dt.timedelta(seconds=watch_off()))
-        if self.data['lit']:
+        if self.data["lit"]:
             self.store.async_delay_save(lambda: self.data, 5)
 
     async def _replan(self, _now: dt.datetime) -> None:
         if self._expired():
-            await self._switch_off('auto_off')
+            await self._switch_off("auto_off")
             return
         await self.plan()
 
     async def _auto_off(self, _now: dt.datetime) -> None:
         self._off = None
-        await self._switch_off('auto_off')
+        await self._switch_off("auto_off")
 
     async def set(self, body: dict[str, Any], user: str | None) -> dict[str, Any]:
         new = dict(self.data)
-        for key in ('enabled', 'lights', 'covers'):
+        for key in ("enabled", "lights", "covers"):
             if key in body:
                 if not isinstance(body[key], bool):
-                    raise Invalid(f'{key}: true or false')
+                    raise Invalid(f"{key}: true or false")
                 new[key] = body[key]
-        if 'mode' in body:
-            if body['mode'] not in MODES:
-                raise Invalid('mode: learned or sun')
-            new['mode'] = body['mode']
+        if "mode" in body:
+            if body["mode"] not in MODES:
+                raise Invalid("mode: learned or sun")
+            new["mode"] = body["mode"]
         today = dt_util.now().date()
-        if 'until' in body:
-            v = body['until']
-            if v in (None, ''):
-                new['until'] = None
+        if "until" in body:
+            v = body["until"]
+            if v in (None, ""):
+                new["until"] = None
             else:
                 if not isinstance(v, str) or not DATE.fullmatch(v):
-                    raise Invalid('until: YYYY-MM-DD')
+                    raise Invalid("until: YYYY-MM-DD")
                 try:
                     day = dt.date.fromisoformat(v)
                 except ValueError as err:
-                    raise Invalid('until: YYYY-MM-DD') from err
+                    raise Invalid("until: YYYY-MM-DD") from err
                 if not today <= day <= today + dt.timedelta(days=max_until_days()):
-                    raise Refused('bad_until', n=max_until_days())
-                new['until'] = v
-        elif new['enabled'] and (not self.data['enabled']) and new.get('until') and (new['until'] < today.isoformat()):
-            new['until'] = None
-        if 'skip_rooms' in body:
-            v = body['skip_rooms']
-            if not isinstance(v, list) or len(v) > max_skip() or (not all((isinstance(x, str) and 0 < len(x) <= 255 for x in v))):
-                raise Invalid('skip_rooms: a list of room ids')
-            new['skip_rooms'] = list(dict.fromkeys(v))
-        if not new['lights'] and (not new['covers']):
-            raise Refused('lights_or_covers')
-        if new['enabled'] and (not self.data['enabled']):
-            new['since'], new['by'] = (dt_util.now().isoformat(timespec='seconds'), user)
-        turned = new['enabled'] != self.data['enabled']
+                    raise Refused("bad_until", n=max_until_days())
+                new["until"] = v
+        elif new["enabled"] and (not self.data["enabled"]) and new.get("until") and (new["until"] < today.isoformat()):
+            new["until"] = None
+        if "skip_rooms" in body:
+            v = body["skip_rooms"]
+            if (
+                not isinstance(v, list)
+                or len(v) > max_skip()
+                or (not all(isinstance(x, str) and 0 < len(x) <= 255 for x in v))
+            ):
+                raise Invalid("skip_rooms: a list of room ids")
+            new["skip_rooms"] = list(dict.fromkeys(v))
+        if not new["lights"] and (not new["covers"]):
+            raise Refused("lights_or_covers")
+        if new["enabled"] and (not self.data["enabled"]):
+            new["since"], new["by"] = (dt_util.now().isoformat(timespec="seconds"), user)
+        turned = new["enabled"] != self.data["enabled"]
         self.data = new
-        if turned and (not new['enabled']):
+        if turned and (not new["enabled"]):
             self._cancel()
             await self._lights_out()
         if turned:
-            self._log({'sys': 'on' if new['enabled'] else 'off', **({'by': user} if user else {})})
+            self._log({"sys": "on" if new["enabled"] else "off", **({"by": user} if user else {})})
         await self.store.async_save(self.data)
-        if new['enabled']:
+        if new["enabled"]:
             await self._arm()
         else:
             self._cancel()
-            self.status, self.tonight = ('off', None)
+            self.status, self.tonight = ("off", None)
         return self.answer()
 
     def answer(self) -> dict[str, Any]:
         info = self.candidates(every=True)
-        nxt = sorted((ev for _, ev in self.pending.values()), key=lambda e: e['at'])
-        name = lambda eid: (s.attributes.get('friendly_name') if (s := self.hass.states.get(eid)) else None) or eid
+        nxt = sorted((ev for _, ev in self.pending.values()), key=lambda e: e["at"])
+        name = lambda eid: label(self.hass, eid)
         off = self._off_at()
-        skip = set(self.data.get('skip_rooms') or [])
+        skip = set(self.data.get("skip_rooms") or [])
         where = self.rooms(sorted(info))
         rooms: dict[str, dict[str, Any]] = {}
         for eid, meta in info.items():
             key, room_name = where[eid]
             if key == eid:
                 continue
-            r = rooms.setdefault(key, {'id': key, 'name': room_name, 'lights': 0, 'covers': 0, 'on': key not in skip})
-            r['lights' if meta['domain'] == 'light' else 'covers'] += 1
-        return {**{k: self.data[k] for k in ('enabled', 'until', 'lights', 'covers', 'mode', 'since')}, 'skip_rooms': list(self.data.get('skip_rooms') or []), 'rooms': sorted(rooms.values(), key=lambda r: str(r['name']).lower()), 'status': self.status if self.data['enabled'] else 'off', 'tonight': self.tonight if self.data['enabled'] else None, 'left': len(nxt), 'next': [{**brief(e), 'at': e['at'].isoformat(timespec='seconds'), 'name': name(e['entity_id'])} for e in nxt[:5]], 'log': self.data['log'], 'off_at': off.isoformat() if off else None, 'devices': {'lights': sum((1 for v in info.values() if v['domain'] == 'light')), 'covers': sum((1 for v in info.values() if v['domain'] == 'cover'))}, 'min_evenings': min_evenings(), 'max_rooms': max_rooms(), 'jitter_min': jitter()}
+            r = rooms.setdefault(key, {"id": key, "name": room_name, "lights": 0, "covers": 0, "on": key not in skip})
+            r["lights" if meta["domain"] == "light" else "covers"] += 1
+        return {
+            **{k: self.data[k] for k in ("enabled", "until", "lights", "covers", "mode", "since")},
+            "skip_rooms": list(self.data.get("skip_rooms") or []),
+            "rooms": sorted(rooms.values(), key=lambda r: str(r["name"]).lower()),
+            "status": self.status if self.data["enabled"] else "off",
+            "tonight": self.tonight if self.data["enabled"] else None,
+            "left": len(nxt),
+            "next": [
+                {**brief(e), "at": e["at"].isoformat(timespec="seconds"), "name": name(e["entity_id"])} for e in nxt[:5]
+            ],
+            "log": self.data["log"],
+            "off_at": off.isoformat() if off else None,
+            "devices": {
+                "lights": sum(1 for v in info.values() if v["domain"] == "light"),
+                "covers": sum(1 for v in info.values() if v["domain"] == "cover"),
+            },
+            "min_evenings": min_evenings(),
+            "max_rooms": max_rooms(),
+            "jitter_min": jitter(),
+        }
 
     @property
     def own_contexts(self) -> deque[str]:

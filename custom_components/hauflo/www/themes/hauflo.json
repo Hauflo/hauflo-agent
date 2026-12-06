@@ -159,6 +159,7 @@
     "shade-35": "rgba(0,0,0,.35)",
     "head-light-ink": "#121212",
     "ice": "var(--eh-ice,#3C82F0)",
+    "focus-ring": "var(--eh-ice,#3C82F0)",
     "amber-2": "var(--eh-amber,#FFB25C)",
     "shade-42": "rgba(0,0,0,.42)",
     "track-08": "var(--eh-track,rgba(127,127,127,.08))",

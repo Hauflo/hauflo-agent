@@ -1,0 +1,8 @@
+# Keeps the workflow actions current (Scorecard: Dependency-Update-Tool). The integration itself has no pinned Python
+# dependencies — Home Assistant supplies them.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

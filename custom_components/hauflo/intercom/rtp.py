@@ -1,18 +1,23 @@
 """RTP (RFC 3550) for a door call: G.711 packets, A-law ↔ μ-law (a panel offering only the other law than the one the cards' stream carries), DTMF as telephone-event (RFC 4733), and the call's UDP session — symmetric (it answers where the panel's packets really come from, a NAT in between) and counted for the diagnosis."""
+
 from __future__ import annotations
+
 import asyncio
 from collections.abc import Callable
 import secrets
 import struct
 import time
 from typing import Any
-HEADER = struct.Struct('!BBHII')
-VERSION = 2 << 6
-SILENCE = {'PCMA': 213, 'PCMU': 255}
-DTMF_EVENTS = {**{str(i): i for i in range(10)}, '*': 10, '#': 11, 'A': 12, 'B': 13, 'C': 14, 'D': 15}
 
-def packet(pt: int, seq: int, ts: int, ssrc: int, payload: bytes, marker: bool=False) -> bytes:
+HEADER = struct.Struct("!BBHII")
+VERSION = 2 << 6
+SILENCE = {"PCMA": 213, "PCMU": 255}
+DTMF_EVENTS = {**{str(i): i for i in range(10)}, "*": 10, "#": 11, "A": 12, "B": 13, "C": 14, "D": 15}
+
+
+def packet(pt: int, seq: int, ts: int, ssrc: int, payload: bytes, marker: bool = False) -> bytes:
     return HEADER.pack(VERSION, (128 if marker else 0) | pt & 127, seq & 65535, ts & 4294967295, ssrc) + payload
+
 
 def parse(data: bytes) -> tuple[int, int, int, int, bool, bytes] | None:
     """(payload type, seq, timestamp, ssrc, marker, payload) — None for anything that isn't RTP v2."""
@@ -23,7 +28,7 @@ def parse(data: bytes) -> tuple[int, int, int, int, bool, bytes] | None:
     if b0 & 16:
         if len(data) < off + 4:
             return None
-        off += 4 + 4 * struct.unpack_from('!H', data, off + 2)[0]
+        off += 4 + 4 * struct.unpack_from("!H", data, off + 2)[0]
     end = len(data)
     if b0 & 32 and end > off:
         end -= data[-1]
@@ -31,11 +36,13 @@ def parse(data: bytes) -> tuple[int, int, int, int, bool, bytes] | None:
         return None
     return (b1 & 127, seq, ts, ssrc, bool(b1 & 128), data[off:end])
 
+
 def _ulaw_to_linear(u: int) -> int:
     u = ~u & 255
     t = ((u & 15) << 3) + 132
     t <<= (u & 112) >> 4
     return 132 - t if u & 128 else t - 132
+
 
 def _alaw_to_linear(a: int) -> int:
     a ^= 85
@@ -49,6 +56,7 @@ def _alaw_to_linear(a: int) -> int:
         t = t + 264 << seg - 1
     return t if a & 128 else -t
 
+
 def _linear_to_ulaw(pcm: int) -> int:
     bias, clip = (132, 32635)
     sign = 128 if pcm < 0 else 0
@@ -56,6 +64,7 @@ def _linear_to_ulaw(pcm: int) -> int:
     exp = max(0, min(7, pcm.bit_length() - 8))
     mant = pcm >> exp + 3 & 15
     return ~(sign | exp << 4 | mant) & 255
+
 
 def _linear_to_alaw(pcm: int) -> int:
     sign = 128 if pcm >= 0 else 0
@@ -66,13 +75,17 @@ def _linear_to_alaw(pcm: int) -> int:
         seg = pcm.bit_length() - 5
         out = seg << 4 | pcm >> seg & 15
     return (out | sign) ^ 85
-A2U = bytes((_linear_to_ulaw(_alaw_to_linear(a)) for a in range(256)))
-U2A = bytes((_linear_to_alaw(_ulaw_to_linear(u)) for u in range(256)))
+
+
+A2U = bytes(_linear_to_ulaw(_alaw_to_linear(a)) for a in range(256))
+U2A = bytes(_linear_to_alaw(_ulaw_to_linear(u)) for u in range(256))
+
 
 def convert(payload: bytes, src: str, dst: str) -> bytes:
     if src == dst:
         return payload
-    return payload.translate(A2U if src == 'PCMA' else U2A)
+    return payload.translate(A2U if src == "PCMA" else U2A)
+
 
 class RtpSession(asyncio.DatagramProtocol):
     """The panel's audio leg of one call: what comes in goes to `on_audio` (payload, in the call's codec); `send` puts the card's voice on the wire."""
@@ -106,9 +119,9 @@ class RtpSession(asyncio.DatagramProtocol):
             except OSError as err:
                 last = err
                 continue
-            self.port = self.transport.get_extra_info('sockname')[1]
+            self.port = self.transport.get_extra_info("sockname")[1]
             return self.port
-        raise last or OSError('no RTP port')
+        raise last or OSError("no RTP port")
 
     def close(self) -> None:
         if self.transport is not None:
@@ -122,7 +135,11 @@ class RtpSession(asyncio.DatagramProtocol):
     def datagram_received(self, data: bytes, addr: tuple[str, Any]) -> None:
         addr = (addr[0], addr[1])
         if self.latched is None:
-            if not self.any_source and addr[0] not in self.allowed and (self.remote is None or addr[0] != self.remote[0]):
+            if (
+                not self.any_source
+                and addr[0] not in self.allowed
+                and (self.remote is None or addr[0] != self.remote[0])
+            ):
                 self.foreign += 1
                 return
         elif addr != self.latched and addr[0] != self.latched[0]:
@@ -139,7 +156,7 @@ class RtpSession(asyncio.DatagramProtocol):
         if pt == self.pt and payload:
             self.on_audio(payload)
 
-    def send(self, payload: bytes, marker: bool=False) -> None:
+    def send(self, payload: bytes, marker: bool = False) -> None:
         """The card's voice (the call's codec, 20 ms frames) to the panel."""
         if self.transport is None or (to := self.target) is None or (not payload):
             return
@@ -157,7 +174,7 @@ class RtpSession(asyncio.DatagramProtocol):
     async def send_dtmf(self, digits: str, ms: int, frame_ms: int) -> None:
         """RFC 4733 telephone-events: one timestamp per digit, growing duration, the end packet three times."""
         if self.transport is None or (to := self.target) is None or self.dtmf_pt is None:
-            raise OSError('no telephone-event')
+            raise OSError("no telephone-event")
         step = 8 * frame_ms
         for ch in digits:
             event = DTMF_EVENTS[ch.upper()]
@@ -165,12 +182,15 @@ class RtpSession(asyncio.DatagramProtocol):
             frames = max(1, ms // frame_ms)
             for i in range(frames):
                 self.seq = self.seq + 1 & 65535
-                body = struct.pack('!BBH', event, 10, step * (i + 1))
+                body = struct.pack("!BBH", event, 10, step * (i + 1))
                 self.transport.sendto(packet(self.dtmf_pt, self.seq, ts, self.ssrc, body, marker=i == 0), to)
                 await asyncio.sleep(frame_ms / 1000)
             for _ in range(3):
                 self.seq = self.seq + 1 & 65535
-                self.transport.sendto(packet(self.dtmf_pt, self.seq, ts, self.ssrc, struct.pack('!BBH', event, 128 | 10, step * frames)), to)
+                self.transport.sendto(
+                    packet(self.dtmf_pt, self.seq, ts, self.ssrc, struct.pack("!BBH", event, 128 | 10, step * frames)),
+                    to,
+                )
             self.ts = self.ts + step * frames & 4294967295
             self.tx += frames + 3
             await asyncio.sleep(frame_ms / 1000)
@@ -178,5 +198,15 @@ class RtpSession(asyncio.DatagramProtocol):
     def stats(self) -> dict[str, Any]:
 
         def fmt(a: tuple[str, int] | None) -> str | None:
-            return f'{a[0]}:{a[1]}' if a else None
-        return {'codec': self.codec, 'rx_packets': self.rx, 'tx_packets': self.tx, 'rx_bytes': self.rx_bytes, 'tx_bytes': self.tx_bytes, 'sdp_remote': fmt(self.remote), 'rtp_from': fmt(self.latched), 'local_port': self.port}
+            return f"{a[0]}:{a[1]}" if a else None
+
+        return {
+            "codec": self.codec,
+            "rx_packets": self.rx,
+            "tx_packets": self.tx,
+            "rx_bytes": self.rx_bytes,
+            "tx_bytes": self.tx_bytes,
+            "sdp_remote": fmt(self.remote),
+            "rtp_from": fmt(self.latched),
+            "local_port": self.port,
+        }
