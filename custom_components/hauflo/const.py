@@ -13,7 +13,7 @@ from .langs import RU, SITE_LANGS, lang_code
 if TYPE_CHECKING:
     from .servers import GoodHosts
 DOMAIN = "hauflo"
-VERSION = "0.44.0b1"
+VERSION = "0.44.0"
 SIGNING_KEYS = ("ygNZu39MKqI4HCznYsl8HqVXRdxPypJn7Q6Bikp3sUc=", "LKtAtwSRuhK2nonpJrxHeGQigg/I4viRV+ZwRCuvIYY=")
 UNSIGNED_BEFORE = "0.40.0"
 CONF_SERVER = "server"

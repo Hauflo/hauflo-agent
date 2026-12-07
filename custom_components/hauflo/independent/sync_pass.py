@@ -60,7 +60,6 @@ class SyncPass:
     present: set[str] | None = None
 
     def missing(self, objects: list[str]) -> list[str]:
-        """The rule's helpers not in HA — made by this pass, so counted «restored» in the plan's dry run and the sync alike (К22-г (127): a helper deleted by hand read «unchanged» and the plan said nothing)."""
         return [] if self.present is None else [o for o in objects if o not in self.present]
 
     def flat_objects(self, rec: dict[str, Any] | None) -> tuple[Any, Any, Any]:

@@ -148,7 +148,6 @@ class SidebarView(HomeAssistantView):
     requires_auth = True
 
     async def get(self, request):
-        """What the agent holds (its own store): the plan reads it — a store lost in HA is the menu again (К22-г)."""
         if not request["hass_user"].is_admin:
             return self.json_message("admin only", 403)
         data = await HaufloStore(request.app[KEY_HASS], STORE_KEY).async_load() or {}
